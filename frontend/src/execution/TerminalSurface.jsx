@@ -54,9 +54,23 @@ function terminalDisplay(terminal, fitAddon, element) {
         // A prompt that ends exactly at the wrap boundary must be replayed
         // to restore xterm's pending wrap state without erasing its last cell.
         const replay = changedTranscript || (echo && (row < 0 || echo.column >= terminal.cols));
+        const hasNewFrames = replay || frames.length > rendered.length;
+
+        if (!replay && !needsFit && !hasNewFrames && echo) {
+          const nextText = fitDraft(draft, terminal.cols * (terminal.rows - 1) - echo.column);
+          if (nextText === echo.text) continue;
+          if (nextText.startsWith(echo.text)) {
+            const delta = nextText.slice(echo.text.length);
+            echo.text = nextText;
+            await write(delta);
+            continue;
+          }
+        }
+
+        let prefix = '';
         if (echo) {
           echo.marker.dispose();
-          if (!replay) await write(`\x1b[${row + 1};${echo.column + 1}H\x1b[J`);
+          if (!replay) prefix = `\x1b[${row + 1};${echo.column + 1}H\x1b[J`;
           echo = null;
         }
         if (disposed) return;
@@ -68,13 +82,15 @@ function terminalDisplay(terminal, fitAddon, element) {
           if (type === 'diagnostics') return '\x1b[33m' + data + '\x1b[0m';
           return data;
         }).join('');
-        await write(output);
+        if (prefix || output) {
+          await write(prefix + output);
+        }
         if (disposed) return;
         rendered = frames;
         const column = terminal.buffer.active.cursorX;
         const text = fitDraft(draft, terminal.cols * (terminal.rows - 1) - column);
         if (text) {
-          echo = { marker: terminal.registerMarker(), column };
+          echo = { marker: terminal.registerMarker(), column, text };
           await write(text);
         }
       }
