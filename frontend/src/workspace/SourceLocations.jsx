@@ -2,12 +2,27 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 
 import { searchSource } from './sourceLocations.js';
 
-export function WorkspaceSearch({ files, content, contentVersion, goToLocation, focusRequest }) {
+export function WorkspaceSearch({ files, content, subscribeEdits, goToLocation, focusRequest }) {
   const input = useRef(null);
   const [query, setQuery] = useState('');
+  const [revision, setRevision] = useState(0);
   const deferred = useDeferredValue(query);
+
+  useEffect(() => {
+    if (!deferred || !subscribeEdits) return undefined;
+    let timer;
+    const unsubscribe = subscribeEdits(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setRevision((value) => value + 1), 150);
+    });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [deferred, subscribeEdits]);
+
   const { matches, truncated } = useMemo(
-    () => searchSource(files, content, deferred), [files, content, contentVersion, deferred],
+    () => searchSource(files, content, deferred), [files, content, revision, deferred],
   );
 
   useEffect(() => { input.current?.focus(); }, [focusRequest]);

@@ -1,3 +1,4 @@
+import { memo, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
 import { AnalysisInspector } from '../analysis/AnalysisInspector.jsx';
@@ -13,18 +14,64 @@ const toolchains = {
   python: { compiler: 'Python 3.12 syntax check', memory: 256 },
 };
 
-function FileDetails({ file, lineCount, readContent }) {
-  if (!file) return <p className="navigator-empty">No file open.</p>;
+function countLines(text) {
+  let count = 1;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code === 10) count++;
+    else if (code === 13) {
+      count++;
+      if (text.charCodeAt(i + 1) === 10) i++;
+    }
+  }
+  return count;
+}
+
+function measureFile(file, readContent) {
+  if (!file) return { lines: 0, bytes: 0, bom: false };
   const content = readContent(file);
+  return {
+    lines: countLines(content),
+    bytes: encoder.encode(content).length,
+    bom: content.startsWith('\uFEFF'),
+  };
+}
+
+function FileDetails({ file, readContent, subscribeEdits, visible }) {
+  const [metrics, setMetrics] = useState(() => (
+    visible && file ? { id: file.id, ...measureFile(file, readContent) } : null
+  ));
+
+  useEffect(() => {
+    if (!visible || !file) return undefined;
+    setMetrics({ id: file.id, ...measureFile(file, readContent) });
+    if (!subscribeEdits) return undefined;
+    let timer;
+    const unsubscribe = subscribeEdits((editedId) => {
+      if (editedId !== null && editedId !== file.id) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        setMetrics({ id: file.id, ...measureFile(file, readContent) });
+      }, 150);
+    });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [visible, file, readContent, subscribeEdits]);
+
+  if (!file) return <p className="navigator-empty">No file open.</p>;
+  if (!visible) return null;
+  const shown = metrics?.id === file.id ? metrics : measureFile(file, readContent);
   return (
     <dl>
       <dt>Name</dt><dd>{basename(file.path)}</dd>
       <dt>Path</dt><dd>{file.path}</dd>
       <dt>Type</dt><dd>{headers.has(extension(file.path).toLowerCase()) ? 'Header' : 'Source'}</dd>
       <dt>Language</dt><dd>{languages[fileMode(file.path)]}</dd>
-      <dt>Encoding</dt><dd>UTF-8{content.startsWith('\uFEFF') ? ' with BOM' : ''}</dd>
-      <dt>Lines</dt><dd>{lineCount}</dd>
-      <dt>Size</dt><dd>{encoder.encode(content).length.toLocaleString()} bytes</dd>
+      <dt>Encoding</dt><dd>UTF-8{shown.bom ? ' with BOM' : ''}</dd>
+      <dt>Lines</dt><dd>{shown.lines}</dd>
+      <dt>Size</dt><dd>{shown.bytes.toLocaleString()} bytes</dd>
     </dl>
   );
 }
@@ -66,8 +113,8 @@ function BuildDetails({ target, execution, issueCount, showIssues }) {
   );
 }
 
-export function WorkspaceInspector({
-  file, lineCount, readContent, files, targetId, target, selectTarget, preferences, setPreference,
+export const WorkspaceInspector = memo(function WorkspaceInspector({
+  file, readContent, subscribeEdits, files, targetId, target, selectTarget, preferences, setPreference,
   visible, execution, issueCount, showIssues, resetPreferences,
   mode, setMode, analysis, staleAnalysis, goToAnalysisRange, closeInspector,
 }) {
@@ -90,7 +137,7 @@ export function WorkspaceInspector({
             {mode === 'file' ? (
               <>
                 <h3 className="inspector-heading">File details</h3>
-                <FileDetails file={file} lineCount={lineCount} readContent={readContent} />
+                <FileDetails file={file} readContent={readContent} subscribeEdits={subscribeEdits} visible={visible} />
               </>
             ) : <BuildDetails target={target} execution={execution} issueCount={issueCount} showIssues={showIssues} />}
             {files.filter(executionTarget).length > 1 && <div className="editor-preferences target-control">
@@ -144,4 +191,4 @@ export function WorkspaceInspector({
       </div>
     </aside>
   );
-}
+});

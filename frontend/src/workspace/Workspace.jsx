@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { analysisMarkers, sourceRanges } from '../analysis/sourceRanges.js';
 import { useAnalysis } from '../analysis/useAnalysis.js';
@@ -25,6 +25,15 @@ import {
 
 const emptyMarkers = {};
 
+const UploadInput = memo(function UploadInput({ inputRef, onChange }) {
+  return (
+    <input
+      ref={inputRef} type="file" multiple hidden aria-label="Upload source files"
+      accept=".c,.cc,.cpp,.cxx,.h,.hh,.hpp,.hxx,.java,.py" onChange={onChange}
+    />
+  );
+});
+
 export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar, markersByFile = emptyMarkers }) {
   const viewport = useRef(null);
   const editor = useRef(null);
@@ -35,11 +44,15 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
   const [quickDebug, setQuickDebug] = useState(true);
   const [quickInspector, setQuickInspector] = useState(false);
   const [exampleOpen, setExampleOpen] = useState(false);
-  const projects = useWorkspaceProject();
-  const quickRun = useWorkspaceProject(quickRunStorage, createQuickRun);
+  const workspaceKey = quick ? 'quick' : 'projects';
+  const readProjectsLive = useCallback((id) => editor.current?.readSource(id, 'projects'), []);
+  const readQuickLive = useCallback((id) => editor.current?.readSource(id, 'quick'), []);
+  const projects = useWorkspaceProject(undefined, undefined, readProjectsLive);
+  const quickRun = useWorkspaceProject(quickRunStorage, createQuickRun, readQuickLive);
   const {
-    project, currentProject, modified, markFile, readContent, contentVersion, updateProject, saveNow, storageIssue, loading,
+    project, currentProject, modified, markFile, readContent, updateProject, saveNow, storageIssue, subscribeEdits,
   } = quick ? quickRun : projects;
+  const loading = quickRun.loading || projects.loading;
   const [modeRequest, setModeRequest] = useState(null);
   const [location, setLocation] = useState(null);
   const [inspectorMode, setInspectorMode] = useState('file');
@@ -49,7 +62,8 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
   const [quickOpen, setQuickOpen] = useState(false);
   const [editorFocusRequest, setEditorFocusRequest] = useState(0);
   const [feedback, setFeedback] = useState(null);
-  const [lineCount, setLineCount] = useState(0);
+  const [freshnessTick, setFreshnessTick] = useState(0);
+  const lineCount = useRef(0);
   const [services, setServices] = useState(null);
   const [serviceAttempt, setServiceAttempt] = useState(0);
   const [preferences, setPreferences] = useState(readEditorPreferences);
@@ -63,7 +77,10 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
   const analysis = useAnalysis();
   const snapshot = analysis.state?.snapshot;
   const analyzedFile = snapshot && files.find(({ id }) => id === snapshot.id);
-  const staleAnalysis = Boolean(snapshot && (analyzedFile?.path !== snapshot.path || readContent(analyzedFile) !== snapshot.content));
+  const staleAnalysis = useMemo(
+    () => Boolean(snapshot && (!analyzedFile || analyzedFile.path !== snapshot.path || readContent(analyzedFile) !== snapshot.content)),
+    [snapshot, analyzedFile, readContent, freshnessTick],
+  );
   const locateAnalysisRange = useMemo(() => snapshot && sourceRanges(snapshot.content), [snapshot]);
   const report = analysis.state?.report;
   const analysisLanguage = activeFile && fileMode(activeFile.path);
@@ -74,23 +91,66 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
   const rawIssues = useMemo(() => readBuildIssues(execution.run.log, buildSources), [execution.run.log, buildSources]);
   const issues = useMemo(
     () => currentIssues(rawIssues, buildSources, files, readContent),
-    [rawIssues, buildSources, files, readContent, contentVersion],
+    [rawIssues, buildSources, files, readContent, freshnessTick],
   );
   const markers = useMemo(() => {
+    const build = issueMarkers(issues);
+    const hasBuild = Object.keys(build).length > 0;
+    const hasAnalysis = Boolean(report && !staleAnalysis);
+    if (!hasBuild && !hasAnalysis && markersByFile === emptyMarkers) return emptyMarkers;
     const merged = { ...markersByFile };
-    for (const [path, annotations] of Object.entries(issueMarkers(issues))) {
+    for (const [path, annotations] of Object.entries(build)) {
       merged[path] = [...(markersByFile[path] ?? []), ...annotations];
     }
-    if (report && !staleAnalysis) {
+    if (hasAnalysis) {
       const path = snapshot.path;
       merged[path] = [...(merged[path] ?? []), ...analysisMarkers(report, locateAnalysisRange)];
     }
     return merged;
   }, [issues, markersByFile, report, staleAnalysis, snapshot, locateAnalysisRange]);
 
-  function selectFile(id) {
+  const freshnessContext = useRef(null);
+  freshnessContext.current = {
+    markFile, readContent, snapshot, staleAnalysis, rawIssues, buildSources, files, issues,
+  };
+
+  const handleLineCount = useCallback((count) => {
+    lineCount.current = count;
+  }, []);
+
+  const handleFileEdited = useCallback((id, dirty, content) => {
+    const ctx = freshnessContext.current;
+    ctx.markFile(id, dirty, content);
+
+    let freshnessChanged = false;
+    if (ctx.snapshot && ctx.snapshot.id === id) {
+      const file = ctx.files.find((item) => item.id === id);
+      const nextStale = !file || file.path !== ctx.snapshot.path || ctx.readContent(file) !== ctx.snapshot.content;
+      if (nextStale !== ctx.staleAnalysis) freshnessChanged = true;
+    }
+    if (!freshnessChanged && ctx.rawIssues.length > 0) {
+      const file = ctx.files.find((item) => item.id === id);
+      for (const issue of ctx.issues) {
+        if (issue.id !== id) continue;
+        const fresh = Boolean(file && file.path === issue.path
+          && ctx.readContent(file) === ctx.buildSources.get(issue.path)?.content);
+        if (!fresh !== issue.stale) {
+          freshnessChanged = true;
+          break;
+        }
+      }
+    }
+    if (freshnessChanged) setFreshnessTick((tick) => tick + 1);
+  }, []);
+
+  const handleBeforeEditorDispose = useCallback((sourceEditor) => {
+    projects.cacheBuffers(sourceEditor.snapshotWorkspace?.('projects'));
+    quickRun.cacheBuffers(sourceEditor.snapshotWorkspace?.('quick'));
+  }, [projects.cacheBuffers, quickRun.cacheBuffers]);
+
+  const selectFile = useCallback((id) => {
     updateProject((state) => quick ? (state.activeId === id ? state : { ...state, activeId: id }) : openFile(state, id));
-  }
+  }, [quick, updateProject]);
 
   function switchWorkspace() {
     if (execution.active) return;
@@ -127,7 +187,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
   }
 
   function currentSource(file) {
-    return editor.current?.readSource(file.id) ?? readContent(file);
+    return editor.current?.readSource(file.id, workspaceKey) ?? readContent(file);
   }
 
   function insertExample() {
@@ -210,7 +270,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
       uploadFolder.current = item?.id ?? null;
       uploadInput.current.click();
     } else if (type === 'download') {
-      const content = readContent(item);
+      const content = currentSource(item);
       const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
       const download = document.createElement('a');
       download.href = url;
@@ -323,12 +383,31 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
     return () => observer.disconnect();
   }, [hidden, loading]);
 
-  const visibleLayout = quick ? {
+  const visibleLayout = useMemo(() => (quick ? {
     ...layout,
     navigator: { ...layout.navigator, visible: false },
     inspector: { ...layout.inspector, visible: quickInspector },
     debug: { ...layout.debug, visible: quickDebug },
-  } : layout;
+  } : layout), [quick, layout, quickInspector, quickDebug]);
+
+  const setPreference = useCallback((key, value) => {
+    setPreferences((previous) => ({ ...previous, [key]: value }));
+  }, []);
+  const resetPreferences = useCallback(() => setPreferences(editorDefaults), []);
+  const closeQuickInspector = useCallback(() => setQuickInspector(false), []);
+  const handleCloseTab = useCallback((id) => updateProject((state) => closeTab(state, id)), [updateProject]);
+  const openQuickOpen = useCallback(() => setQuickOpen(true), []);
+  const createNewFile = useCallback(() => {
+    setFeedback(null);
+    setDialog({ type: 'new-file', item: undefined });
+  }, []);
+  const handleUploadStable = useEffectEvent((event) => handleUpload(event));
+  const onUploadChange = useCallback((event) => handleUploadStable(event), []);
+  const openIssues = useCallback(() => {
+    showPanel('navigator');
+    setModeRequest({ mode: 'issues' });
+  }, [showPanel]);
+  const inspectorFiles = useMemo(() => (quick ? [] : files), [quick, files]);
   const dimensions = Object.fromEntries(Object.entries(panelOptions).map(([panel, options]) => {
     const available = panel === 'debug' ? extent.height * 0.55 : extent.width * 0.31;
     const bounds = { ...options, max: Math.max(options.min, Math.min(options.max, Math.floor(available))) };
@@ -379,17 +458,18 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
           {!quick && <ProjectNavigator
             project={project} activeFile={activeFile} openFile={selectFile} visible={layout.navigator.visible}
             choose={choose} reveal={reveal} feedback={feedback}
-            files={files} readContent={readContent} contentVersion={contentVersion} issues={issues}
+            files={files} readContent={readContent} subscribeEdits={subscribeEdits} issues={issues}
             goToLocation={goToLocation} modeRequest={modeRequest}
           />}
           {splitter('navigator')}
           <div className="workspace-center">
             <SourceEditor
               ref={editor} files={files} activeFile={activeFile} tabs={project.tabs} modified={modified} quick={quick}
-              openFile={selectFile} closeTab={(id) => updateProject((state) => closeTab(state, id))}
+              openFile={selectFile} closeTab={handleCloseTab}
               revealFolder={revealFolder} theme={theme} hidden={hidden} preferences={preferences}
-              markersByFile={markers} onLineCount={setLineCount} onFileEdited={markFile} location={location}
-              showQuickOpen={() => setQuickOpen(true)} createFile={() => choose('new-file')}
+              markersByFile={markers} onLineCount={handleLineCount} onFileEdited={handleFileEdited}
+              onBeforeDispose={handleBeforeEditorDispose} location={location}
+              showQuickOpen={openQuickOpen} createFile={createNewFile}
               focusRequest={editorFocusRequest}
             />
             {splitter('debug')}
@@ -399,22 +479,19 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
           </div>
           {splitter('inspector')}
           <WorkspaceInspector
-            file={activeFile} lineCount={lineCount} readContent={readContent}
-            files={quick ? [] : files} targetId={entry?.id}
+            file={activeFile} readContent={readContent} subscribeEdits={subscribeEdits}
+            files={inspectorFiles} targetId={entry?.id}
             selectTarget={selectFile}
             preferences={preferences} visible={visibleLayout.inspector.visible}
-            setPreference={(key, value) => setPreferences((previous) => ({ ...previous, [key]: value }))}
-            resetPreferences={() => setPreferences(editorDefaults)}
+            setPreference={setPreference}
+            resetPreferences={resetPreferences}
             target={target} execution={execution} issueCount={quick ? 0 : issues.length}
-            showIssues={() => showNavigatorMode('issues')}
+            showIssues={openIssues}
             mode={inspectorMode} setMode={setInspectorMode} analysis={analysis.state}
-            closeInspector={quick ? () => setQuickInspector(false) : null}
+            closeInspector={quick ? closeQuickInspector : null}
             staleAnalysis={staleAnalysis} goToAnalysisRange={goToAnalysisRange}
           />
-          <input
-            ref={uploadInput} type="file" multiple hidden aria-label="Upload source files"
-            accept=".c,.cc,.cpp,.cxx,.h,.hh,.hpp,.hxx,.java,.py" onChange={handleUpload}
-          />
+          <UploadInput inputRef={uploadInput} onChange={onUploadChange} />
           {dialog && (
             <ProjectDialog
               action={dialog} submit={applyFileAction} close={() => setDialog(null)}

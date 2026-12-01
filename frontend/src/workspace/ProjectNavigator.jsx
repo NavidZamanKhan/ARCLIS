@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ChevronDown, ChevronRight, CircleAlert, Ellipsis, FileCode, Folder, FolderOpen, Plus, Search,
 } from 'lucide-react';
@@ -76,9 +76,9 @@ function FileMenu({ menu, close, choose, multipleEntries }) {
   );
 }
 
-export function ProjectNavigator({
+export const ProjectNavigator = memo(function ProjectNavigator({
   project, activeFile, visible, openFile, choose, reveal, feedback,
-  files, readContent, contentVersion, issues, goToLocation, modeRequest,
+  files, readContent, subscribeEdits, issues, goToLocation, modeRequest,
 }) {
   const rootButton = useRef(null);
   const rows = useRef(new Map());
@@ -215,7 +215,7 @@ export function ProjectNavigator({
         </>
       )}
       {view === 'search' && (
-        <WorkspaceSearch files={files} content={readContent} contentVersion={contentVersion}
+        <WorkspaceSearch files={files} content={readContent} subscribeEdits={subscribeEdits}
           goToLocation={goToLocation} focusRequest={modeRequest} />
       )}
       {view === 'issues' && <IssueList issues={issues} goToLocation={goToLocation} />}
@@ -224,4 +224,4 @@ export function ProjectNavigator({
         multipleEntries={files.filter(executionTarget).length > 1} />}
     </aside>
   );
-}
+});

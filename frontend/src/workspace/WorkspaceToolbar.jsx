@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Check, CircleAlert, PanelBottom, PanelLeft, PanelRight, Play, ScanLine, SlidersHorizontal, Square } from 'lucide-react';
 
 import { Brand } from '../components/Brand.jsx';
@@ -103,7 +103,7 @@ function LayoutMenu({ showPreview, toggleView, resetLayout, openPreferences, ret
   );
 }
 
-export function WorkspaceToolbar({
+export const WorkspaceToolbar = memo(function WorkspaceToolbar({
   theme, changeTheme, layout, togglePanel, showPreview, toggleView, resetLayout,
   target, execution, runTarget,
   canAnalyze, analyzeActiveFile, analysisStatus, serviceStatus, canRun, restricted, retryServices,
@@ -174,4 +174,4 @@ export function WorkspaceToolbar({
       </div>
     </header>
   );
-}
+});
