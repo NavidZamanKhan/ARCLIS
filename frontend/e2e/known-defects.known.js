@@ -17,7 +17,9 @@
  *   ISS-008 -> N03 (LayoutMenu missing ARIA menu semantics & ArrowDown navigation)
  *   ISS-012 -> N01-E (AnalysisInspector "1 diagnostics" pluralization grammar)
  *   ISS-014 -> N01-D (Clear console unmounting/disposing xterm TerminalSurface)
- *   ISS-015 -> N01-B (Quick Run <-> Projects switch losing Monaco undo history)
+ *
+ * Resolved & promoted:
+ *   ISS-015 -> Resolved in N01-B and promoted to e2e/editor-isolation.e2e.js.
  *
  * Note: ISS-005 (PagedList stale page state when `items` shrinks while mounted) is
  * reproduced in tests/known-defects.known.jsx because full E2E Analyze currently
@@ -193,21 +195,4 @@ test('[ISS-014][N01-D] Clear console clears output without unmounting the xterm 
     return Boolean(current) && current === window.__xtermInstance;
   });
   expect(preserved).toBe(true);
-});
-
-test('[ISS-015][N01-B] Switching Quick Run to Projects and back preserves Monaco undo history', async ({ page }) => {
-  await page.goto('/');
-  await replaceSource(page, 'int main(void) { return 0; }\n');
-  await page.locator('.source-editor-host .view-line').first().click({ position: { x: 4, y: 8 } });
-  await page.keyboard.type('/*keep_undo*/');
-  await expect(page.locator('.source-editor-host .view-lines')).toContainText('/*keep_undo*/');
-
-  await page.getByRole('button', { name: 'Projects', exact: true }).click();
-  await expect(navigatorPane(page)).toBeVisible();
-  await page.getByRole('button', { name: 'Quick Run', exact: true }).click();
-  await expect(page.locator('.source-editor-host .view-lines')).toContainText('/*keep_undo*/');
-
-  await page.locator('.source-editor-host .view-line').first().click({ position: { x: 4, y: 8 } });
-  await page.keyboard.press('Control+z');
-  await expect(page.locator('.source-editor-host .view-lines')).not.toContainText('/*keep_undo*/');
 });
