@@ -1,4 +1,5 @@
 #include "cli_io.h"
+#include "codegen.h"
 #include "ir.h"
 #include "opt.h"
 #include "semantic.h"
@@ -29,7 +30,8 @@ static void write_semantic_diagnostic(const SemanticDiagnostic *diagnostic, void
     write_diagnostic("semantic", diagnostic->code, diagnostic->message, diagnostic->range, user);
 }
 
-static int write_semantic_analysis(SyntaxStatus syntax_status, const AstTree *tree, bool with_ir, bool with_opt)
+static int write_semantic_analysis(SyntaxStatus syntax_status, const AstTree *tree,
+                                   bool with_ir, bool with_opt, bool with_asm, bool asm_unoptimized)
 {
     size_t count = 0;
     const char *valid = "null";
@@ -58,6 +60,7 @@ static int write_semantic_analysis(SyntaxStatus syntax_status, const AstTree *tr
     }
     printf("{\"kind\":\"semantic-result\",\"valid\":%s,\"diagnostics\":%zu}\n", valid, count);
     OptResult *opt = NULL;
+    CodegenResult *cg = NULL;
     if (with_ir) {
         if (ir != NULL) {
             ir_write_json(stdout, ir);
@@ -78,6 +81,21 @@ static int write_semantic_analysis(SyntaxStatus syntax_status, const AstTree *tr
         }
         printf("{\"kind\":\"optimization-result\",\"generated\":%s}\n", (opt != NULL && exit_code == SYNTAX_VALID) ? "true" : "false");
     }
+    if (with_asm) {
+        const IrProgram *target_ir = asm_unoptimized ? ir : (opt != NULL ? opt->optimized : NULL);
+        if (target_ir != NULL && exit_code == SYNTAX_VALID) {
+            cg = codegen_generate(target_ir, &table);
+            if (cg == NULL) {
+                fputs("arclis-parse: could not generate target assembly\n", stderr);
+                exit_code = SYNTAX_FAILURE;
+            } else {
+                codegen_write_json(stdout, cg);
+                putchar('\n');
+            }
+        }
+        printf("{\"kind\":\"codegen-result\",\"generated\":%s}\n", (cg != NULL && exit_code == SYNTAX_VALID) ? "true" : "false");
+    }
+    codegen_result_free(cg);
     opt_result_free(opt);
     ir_destroy(ir);
     if (has_table) {
@@ -90,13 +108,15 @@ int main(int argc, char **argv)
 {
     const char *tool = "arclis-parse";
     const bool full_analysis = argc > 1 && strcmp(argv[1], "--analysis") == 0;
-    const bool with_opt = full_analysis || (argc > 1 && strcmp(argv[1], "--opt") == 0);
+    const bool asm_unopt = argc > 1 && strcmp(argv[1], "--asm-unopt") == 0;
+    const bool with_asm = full_analysis || asm_unopt || (argc > 1 && strcmp(argv[1], "--asm") == 0);
+    const bool with_opt = full_analysis || (argc > 1 && (strcmp(argv[1], "--opt") == 0 || strcmp(argv[1], "--asm") == 0));
     const bool with_ast = full_analysis || (argc > 1 && strcmp(argv[1], "--ast") == 0);
-    const bool with_ir = with_opt || (argc > 1 && strcmp(argv[1], "--ir") == 0);
+    const bool with_ir = with_opt || asm_unopt || (argc > 1 && strcmp(argv[1], "--ir") == 0);
     const bool with_semantics = with_ir || (argc > 1 && strcmp(argv[1], "--semantic") == 0);
     const bool has_mode = with_ast || with_semantics;
     if (argc > 2 + has_mode) {
-        fputs("Usage: arclis-parse [--ast | --semantic | --ir | --opt | --analysis] [source-file|-]\n", stderr);
+        fputs("Usage: arclis-parse [--ast | --semantic | --ir | --opt | --asm | --asm-unopt | --analysis] [source-file|-]\n", stderr);
         return SYNTAX_FAILURE;
     }
     FILE *source = cli_open_source(argc - has_mode, argv + has_mode, tool);
@@ -119,7 +139,9 @@ int main(int argc, char **argv)
     }
     printf("{\"kind\":\"syntax-result\",\"valid\":%s,\"diagnostics\":%zu}\n",
            status == SYNTAX_VALID ? "true" : "false", count);
-    const int exit_code = with_semantics ? write_semantic_analysis(status, tree, with_ir, with_opt) : (int)status;
+    const int exit_code = with_semantics
+        ? write_semantic_analysis(status, tree, with_ir, with_opt, with_asm, asm_unopt)
+        : (int)status;
     ast_destroy(tree);
     return cli_finish(source, exit_code, tool);
 }

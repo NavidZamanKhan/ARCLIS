@@ -723,8 +723,8 @@ static bool pass_branches_and_unreachable(IrProgram *program, const SymbolTable 
             }
             size_t fn_start = i;
             size_t fn_end = fn_start;
-            while (fn_end < program->count && !program->instructions[fn_end].initializer
-                   && program->instructions[fn_end].op != IR_END_FUNCTION) {
+            while (fn_end < program->count
+                   && (program->instructions[fn_end].initializer || program->instructions[fn_end].op != IR_END_FUNCTION)) {
                 ++fn_end;
             }
             if (fn_end >= program->count) {
@@ -759,7 +759,7 @@ static bool pass_branches_and_unreachable(IrProgram *program, const SymbolTable 
                 }
                 if (ci->op != IR_JUMP && ci->op != IR_RETURN) {
                     size_t next = cur + 1;
-                    while (next <= fn_end && !keep[next]) {
+                    while (next <= fn_end && (!keep[next] || program->instructions[next].initializer)) {
                         ++next;
                     }
                     if (next <= fn_end && !reachable[next]) {
@@ -769,7 +769,7 @@ static bool pass_branches_and_unreachable(IrProgram *program, const SymbolTable 
                 }
             }
             for (size_t k = fn_start + 1; k < fn_end; ++k) {
-                if (!keep[k] || reachable[k] || program->instructions[k].op == IR_LOCAL) {
+                if (!keep[k] || reachable[k] || program->instructions[k].initializer || program->instructions[k].op == IR_LOCAL) {
                     continue;
                 }
                 char before_buf[OPT_TEXT_BUF];
