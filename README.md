@@ -212,11 +212,18 @@ Drag a separator or focus it and use the arrow keys to resize its panel.
 Home and End move the panel to its minimum and maximum sizes. Narrow
 windows stack the panels vertically.
 
-The View menu opens the design system preview or resets the workspace layout
-after confirmation. Graphite and Silver work in both views, and the browser
-saves the selected theme locally. The workspace editor accepts Monaco
-diagnostic markers keyed by filename. Run and Analyze attach supported
-diagnostics to the submitted editor snapshot.
+The View menu opens ARCLIS Kit or resets the workspace layout after
+confirmation. Graphite, Silver, and System appearance work in both views.
+System follows the browser's light or dark preference, and ARCLIS remembers
+the selected appearance locally. The execution capsule shows the active
+target and, when available, its last execution duration.
+
+**Analyze** opens Compiler Lab for the current C or Python file. Search tokens,
+expand the syntax tree, inspect symbols and scopes, and filter diagnostics.
+Select a result's source link to jump back to the submitted source range.
+The Lab marks results stale when the source changes. Educational C exposes
+three-address IR for valid programs in its supported subset. Python exposes
+its native analysis artifacts and has no educational IR pass.
 
 Run `npm test` for frontend tests and `npm run build` to produce
 `frontend/dist/`, including Monaco's worker. The theme tokens, including the
@@ -518,6 +525,8 @@ a generic message. The Django health endpoint retains its existing contract.
 
 - In Projects, press Ctrl+P or Cmd+P for **Quick Open**. Filter by filename or path, move
   with the arrow keys, and press Enter to open the selected file.
+- Press Ctrl+K or Cmd+K for the **Command palette**. Search workspace actions
+  and project files, then press Enter to act or Escape to return to the workspace.
 - Press Shift+F10 on a navigator row to open its file menu. Source files can
   be selected as the execution target. Files and folders support **Copy Path**.
 - Choose a **Two-number sum** template in **New File** to create a C, C++, Java,
@@ -527,7 +536,7 @@ a generic message. The Django health endpoint retains its existing contract.
   the predefined input and EOF, then compares displayed stdout with the expected
   output, including line breaks. See program output in **Console** and compiler
   messages in **Build log**.
-- In the **File** inspector, adjust font size, word wrap, minimap, line numbers,
+- In **View → Editor preferences** or the **File** inspector, adjust font size, word wrap, minimap, line numbers,
   and indentation. **Reset editor preferences** restores the defaults.
 - **Reset Workspace** starts empty by default and offers **Restore sample files**. Confirming
   clears the current execution and analysis and preserves editor preferences.
@@ -555,7 +564,7 @@ and stops both servers on exit. Failure screenshots are written to
 The suite exercises all four languages from a blank Quick Run draft and in
 multi-file projects. It tests direct console entry, pasted lines, EOF, exact
 source submission after edits, separate draft recovery, compiler and runtime
-errors, cancellation, service failures, and the C and Python analysis inspectors.
+errors, cancellation, service failures, and the C and Python Compiler Lab.
 
 The S21 verification on Ubuntu 24.04 under WSL 2 passed all 11 browser
 workflows twice with `npm run test:e2e -- --repeat-each=2`. The same checkout

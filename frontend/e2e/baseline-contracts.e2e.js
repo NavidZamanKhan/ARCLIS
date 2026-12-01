@@ -142,5 +142,8 @@ test('re-analyzing a shorter C file after paging still renders page 1 tokens', a
   await replaceSource(page, 'int main(void) { return 0; }\n');
   await page.getByRole('button', { name: 'Analyze', exact: true }).click();
   await expect(panel.getByText('Analysis complete', { exact: true })).toBeVisible();
-  expect(await panel.locator('.analysis-list > li').count()).toBeGreaterThan(0);
+  const tokens = panel.getByRole('table', { name: /^Tokens/ });
+  expect(await tokens.locator('tbody tr').count()).toBeGreaterThan(0);
+  await expect(tokens.getByRole('button', { name: 'main identifier L1:5', exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
 });

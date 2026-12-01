@@ -1,8 +1,10 @@
 export const THEME_STORAGE_KEY = 'arclis.theme';
+const themes = new Set(['graphite', 'silver', 'system']);
 
 export function readTheme() {
   try {
-    return localStorage.getItem(THEME_STORAGE_KEY) === 'silver' ? 'silver' : 'graphite';
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return themes.has(saved) ? saved : 'graphite';
   } catch {
     return 'graphite';
   }

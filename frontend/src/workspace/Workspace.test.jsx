@@ -8,6 +8,8 @@ import { fileMode, languages } from './projectFiles.js';
 
 vi.mock('./monaco.js', () => ({ createSourceEditor: vi.fn() }));
 
+let restoreDialog;
+
 createSourceEditor.mockImplementation((host, scope, onLineCount) => ({
   syncFiles(files, activeFile) {
     if (activeFile) host.setAttribute('aria-label', languages[fileMode(activeFile.path)] + ' source editor');
@@ -32,6 +34,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  restoreDialog?.();
+  restoreDialog = null;
   vi.unstubAllGlobals();
   localStorage.clear();
   createSourceEditor.mockClear();
@@ -54,7 +58,8 @@ async function enterProjects(user, samples = false) {
 
 async function openPreferences(user) {
   await user.click(screen.getByRole('button', { name: 'View' }));
-  await user.click(screen.getByRole('button', { name: 'Editor preferences' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Editor preferences' }));
+  return within(screen.getByRole('dialog', { name: 'Editor preferences' }));
 }
 
 it('shows the workspace regions and keeps the navigator, editor, and inspector in sync', async () => {
@@ -78,6 +83,7 @@ it('shows the workspace regions and keeps the navigator, editor, and inspector i
 });
 
 it('routes editor actions and saves and restores editor preferences', async () => {
+  restoreDialog = mockDialog();
   const user = userEvent.setup();
   const { unmount } = render(<App />);
   const editor = createSourceEditor.mock.results[0].value;
@@ -89,27 +95,28 @@ it('routes editor actions and saves and restores editor preferences', async () =
     ['actions.find'], ['editor.action.startFindReplaceAction'], ['editor.action.gotoLine'],
   ]);
 
-  await openPreferences(user);
-  await user.click(screen.getByLabelText('Line numbers'));
-  await user.selectOptions(screen.getByLabelText('Indentation'), '2');
-  await user.selectOptions(screen.getByLabelText('Font size'), '18');
-  await user.click(screen.getByLabelText('Word wrap'));
-  await user.click(screen.getByLabelText('Minimap'));
+  let settings = await openPreferences(user);
+  await user.click(settings.getByLabelText('Line numbers'));
+  await user.selectOptions(settings.getByLabelText('Indentation'), '2');
+  await user.selectOptions(settings.getByLabelText('Font size'), '18');
+  await user.click(settings.getByLabelText('Word wrap'));
+  await user.click(settings.getByLabelText('Minimap'));
   const saved = { lineNumbers: false, tabSize: 2, fontSize: 18, wordWrap: true, minimap: true };
   expect(editor.setPreferences).toHaveBeenLastCalledWith(saved);
+  await user.click(settings.getByRole('button', { name: 'Done' }));
   await user.click(screen.getByRole('radio', { name: 'Silver' }));
   expect(editor.setTheme).toHaveBeenLastCalledWith('silver');
 
   unmount();
   expect(editor.dispose).toHaveBeenCalledOnce();
   render(<App />);
-  await openPreferences(user);
+  settings = await openPreferences(user);
   expect(createSourceEditor.mock.results[1].value.setPreferences).toHaveBeenLastCalledWith(saved);
-  expect(screen.getByLabelText('Line numbers').checked).toBe(false);
-  expect(screen.getByLabelText('Indentation').value).toBe('2');
-  expect(screen.getByLabelText('Font size').value).toBe('18');
-  expect(screen.getByLabelText('Word wrap').checked).toBe(true);
-  await user.click(screen.getByRole('button', { name: 'Reset editor preferences' }));
+  expect(settings.getByLabelText('Line numbers').checked).toBe(false);
+  expect(settings.getByLabelText('Indentation').value).toBe('2');
+  expect(settings.getByLabelText('Font size').value).toBe('18');
+  expect(settings.getByLabelText('Word wrap').checked).toBe(true);
+  await user.click(settings.getByRole('button', { name: 'Reset editor preferences' }));
   expect(createSourceEditor.mock.results[1].value.setPreferences).toHaveBeenLastCalledWith({
     lineNumbers: true, tabSize: 4, fontSize: 13, wordWrap: false, minimap: false,
   });
@@ -179,18 +186,18 @@ it('dismisses the View menu from the keyboard and keeps the workspace selection 
 
   await user.click(screen.getByRole('button', { name: 'Main.java, Java' }));
   const view = screen.getByRole('button', { name: 'View' });
-  await user.click(view);
-  await user.tab();
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Editor preferences' }));
+  view.focus();
+  await user.keyboard('{Enter}');
+  expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Editor preferences' }));
   await user.keyboard('{Escape}');
   expect(view.getAttribute('aria-expanded')).toBe('false');
   expect(document.activeElement).toBe(view);
 
   await user.click(view);
-  await user.click(screen.getByRole('button', { name: 'Design system' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Design system' }));
   expect(screen.queryByRole('region', { name: 'Editor' })).toBeNull();
   await user.click(view);
-  await user.click(screen.getByRole('button', { name: 'Workspace' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Workspace' }));
   expect(screen.getByLabelText('Java source editor')).toBeDefined();
 });
 
@@ -226,7 +233,7 @@ it('restores visibility and sizes only after reset confirmation', async () => {
 
     async function openReset() {
       await user.click(view);
-      await user.click(screen.getByRole('button', { name: 'Reset layout…' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Reset layout…' }));
       return screen.getByRole('dialog', { name: 'Reset workspace layout?' });
     }
 

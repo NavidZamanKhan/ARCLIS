@@ -1,7 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
-import { AnalysisInspector } from '../analysis/AnalysisInspector.jsx';
 import { fontSizes, tabSizes } from './editorPreferences.js';
 import { basename, executionTarget, extension, fileMode, languages } from './projectFiles.js';
 
@@ -116,7 +115,7 @@ function BuildDetails({ target, execution, issueCount, showIssues }) {
 export const WorkspaceInspector = memo(function WorkspaceInspector({
   file, readContent, subscribeEdits, files, targetId, target, selectTarget, preferences, setPreference,
   visible, execution, issueCount, showIssues, resetPreferences,
-  mode, setMode, analysis, staleAnalysis, goToAnalysisRange, closeInspector,
+  mode, setMode, openLab, closeInspector,
 }) {
   return (
     <aside className="workspace-inspector" id="workspace-inspector" aria-label="Inspector" hidden={!visible}>
@@ -129,10 +128,9 @@ export const WorkspaceInspector = memo(function WorkspaceInspector({
       <div className="inspector-modes" role="group" aria-label="Inspector view">
         <button type="button" aria-pressed={mode === 'file'} onClick={() => setMode('file')}>File</button>
         <button type="button" aria-pressed={mode === 'build'} onClick={() => setMode('build')}>Build</button>
-        <button type="button" aria-pressed={mode === 'analysis'} onClick={() => setMode('analysis')}>Analysis</button>
+        <button type="button" onClick={openLab}>Analysis</button>
       </div>
       <div className="inspector-body">
-        {mode === 'analysis' ? <AnalysisInspector state={analysis} stale={staleAnalysis} navigate={goToAnalysisRange} /> : (
           <>
             {mode === 'file' ? (
               <>
@@ -150,11 +148,20 @@ export const WorkspaceInspector = memo(function WorkspaceInspector({
               </label>
             </div>}
           </>
-        )}
         {mode === 'file' && (
           <>
             <h3 className="inspector-heading">Editor preferences</h3>
-            <div className="editor-preferences">
+            <EditorPreferences preferences={preferences} setPreference={setPreference} resetPreferences={resetPreferences} />
+          </>
+        )}
+      </div>
+    </aside>
+  );
+});
+
+export function EditorPreferences({ preferences, setPreference, resetPreferences }) {
+  return (
+    <div className="editor-preferences">
               <label>
                 <input
                   type="checkbox" checked={preferences.lineNumbers}
@@ -185,10 +192,6 @@ export const WorkspaceInspector = memo(function WorkspaceInspector({
                 Minimap
               </label>
               <button type="button" className="inspector-issues-link" onClick={resetPreferences}>Reset editor preferences</button>
-            </div>
-          </>
-        )}
-      </div>
-    </aside>
+    </div>
   );
-});
+}

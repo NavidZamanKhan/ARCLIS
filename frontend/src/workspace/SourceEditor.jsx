@@ -68,9 +68,7 @@ export const SourceEditor = memo(function SourceEditor({
   return (
     <section className="workspace-editor" aria-label="Editor">
       <div className="workspace-bar editor-bar">
-        {quick ? (
-          <div className="quick-source-name"><FileCode size={14} aria-hidden="true" />{activeFile?.path}</div>
-        ) : <div className="editor-tabs" role="group" aria-label="Open files">
+        {!quick && <div className="editor-tabs" role="group" aria-label="Open files">
           {tabs.map((id) => {
             const file = files.find((entry) => entry.id === id);
             return (

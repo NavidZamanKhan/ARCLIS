@@ -120,7 +120,9 @@ it('triggers immediate stale-analysis invalidation on the first edit and zero ex
 
   const editor = createSourceEditor.mock.results[0].value;
   act(() => editor.__emitEdit(-1, true, 'int main(void) { return 0; }', 'quick'));
-  await user.click(screen.getByRole('button', { name: 'Analyze', exact: true }));
+  const analyze = screen.getByRole('button', { name: 'Analyze', exact: true });
+  await waitFor(() => expect(analyze.disabled).toBe(false));
+  await user.click(analyze);
   const panel = await screen.findByRole('region', { name: 'C analysis' });
   await within(panel).findByText('Analysis complete');
 
@@ -146,8 +148,7 @@ it('triggers immediate stale-analysis invalidation on the first edit and zero ex
 it('updates visible Inspector file metadata on debounce without re-rendering Workspace on keystrokes', async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.click(screen.getByRole('button', { name: 'View', exact: true }));
-  await user.click(screen.getByRole('button', { name: 'Editor preferences', exact: true }));
+  await user.click(screen.getByRole('button', { name: 'Inspector panel', exact: true }));
 
   const inspector = screen.getByRole('complementary', { name: 'Inspector' });
   expect(within(inspector).getByText('0 bytes')).toBeDefined();

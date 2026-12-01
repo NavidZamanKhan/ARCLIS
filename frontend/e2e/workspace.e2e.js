@@ -218,7 +218,7 @@ test('displays C tokens, AST, symbols and IR and separates analyzer support from
   await editSource(page, supported);
   const panel = await analyze(page, 'C');
   await expect(panel.getByText('Analysis complete', { exact: true })).toBeVisible();
-  await expect(panel.getByText('keyword', { exact: true }).first()).toBeVisible();
+  await expect(panel.getByRole('cell', { name: 'keyword', exact: true }).first()).toBeVisible();
   await panel.getByRole('button', { name: 'AST', exact: true }).click();
   await panel.getByRole('button', { name: 'Expand FunctionDeclaration' }).first().click();
   await panel.getByRole('button', { name: 'Expand Block', exact: true }).click();
@@ -247,7 +247,7 @@ test('displays native Python scopes and Unicode diagnostics with active source n
   expect((await request).postDataJSON()).toEqual({ source, language: 'python' });
   await expect(panel.getByText('Native Python 3.12', { exact: true })).toBeVisible();
   await expect(panel.getByRole('status')).toHaveText('Analysis complete');
-  await expect(panel.getByText('plus', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('cell', { name: 'plus', exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Symbols', exact: true }).click();
   await expect(panel.getByText(/free, referenced.*function/)).toBeVisible();
   await panel.getByRole('button', { name: 'IR', exact: true }).click();

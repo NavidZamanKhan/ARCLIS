@@ -36,6 +36,13 @@ folders, tabs, and the entry selection. Browser settings retain layout and
 editor preferences.
 The backend does not use SQLite to store browser projects or execution sessions.
 
+Analyze opens Compiler Lab on demand. Desktop layouts share the working area
+with the editor, while narrow layouts display the Lab above the editor's
+current workspace. A source jump uses the existing Monaco instance and
+submitted ranges. Filter and pagination state belong to the Lab. Clearing
+console output keeps the session's xterm surface mounted. A workspace reset
+clears the execution state and releases that surface.
+
 ## Language coverage
 
 | Language | Run toolchain | Analyze |
@@ -59,7 +66,7 @@ modules from it. It has no educational IR pass. [CPython symbol table documentat
    reentrant and recovers at semicolons. [GNU Bison manual](https://www.gnu.org/software/bison/manual/)
 3. [`ast.c`](../compiler_engine/c/ast.c) owns source-located nodes. The AST
    preserves expression grouping, declared types, statement structure, and
-   locations used to navigate from the inspector back to Monaco.
+   locations used to navigate from Compiler Lab back to Monaco.
 4. [`semantic.c`](../compiler_engine/c/semantic.c) and
    [`symbol_table.c`](../compiler_engine/c/symbol_table.c) walk declarations
    in source order, resolve scopes and compatible redeclarations, and check

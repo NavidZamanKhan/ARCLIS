@@ -19,7 +19,7 @@ describe('the component preview', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'View' }));
-    await user.click(screen.getByRole('button', { name: 'Design system' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Design system' }));
     const preview = within(screen.getByRole('main'));
 
     const language = screen.getByRole('combobox', { name: 'Sample language' });
@@ -43,7 +43,7 @@ describe('the component preview', () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'View' }));
-    await user.click(screen.getByRole('button', { name: 'Design system' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Design system' }));
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sample language' }), 'python');
     await user.click(screen.getByRole('button', { name: 'Copy source' }));
@@ -59,7 +59,7 @@ describe('the component preview', () => {
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'));
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'View' }));
-    await user.click(screen.getByRole('button', { name: 'Design system' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Design system' }));
 
     await user.click(screen.getByRole('button', { name: 'Copy source' }));
 

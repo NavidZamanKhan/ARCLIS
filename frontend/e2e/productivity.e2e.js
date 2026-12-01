@@ -118,7 +118,7 @@ test('resets a running workspace to empty and preserves editor settings across r
   await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeDisabled();
   await expect(page.getByRole('region', { name: 'Editor' }).getByRole('button', { name: 'New file', exact: true })).toBeVisible();
   await inspector(page).getByRole('button', { name: 'Analysis', exact: true }).click();
-  await expect(inspector(page).getByText('Open a C or Python file and select Analyze.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Compiler Lab', exact: true }).getByText('Open a C or Python file and select Analyze.')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Projects', exact: true }).click();
   await expect(navigator(page).getByText(/No project files/)).toBeVisible();

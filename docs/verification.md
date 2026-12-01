@@ -143,3 +143,24 @@ overwritten on failure.
 | Terminal stream (500 synthetic chunks) | Total / CDP script / Outside-Debug mutations | `139.77 ms` / `48.3 ms` / `108` | `134.03–151.52 ms` / `44.6–50.3 ms` / `108–108` | `151.52 ms` / `50.3 ms` / `108` |
 | Terminal real Docker (200 lines + input) | Time to prompt / total interactive run | `888 ms` / `1,150 ms` | single bounded verification run | — |
 | C Analysis (51 lines, 34 token pages) | Round-trip / 5-view switch + AST expand / stale invalidation | `851.06 ms` / `180.92 ms` / `63.72 ms` | `844.79–864.88` / `166.62–239.81` / `54.33–97.02 ms` | `864.88` / `239.81` / `97.02 ms` |
+
+## Native Experience handover
+
+The handover started at `9d4e18a`, which included the editor model and splitter
+improvements. The remaining known-defect reproductions now run in the standard
+Vitest and Playwright suites. They cover toolbar overlap, the navigator mode row,
+Examples and View focus, Lab pagination and diagnostic grammar, and xterm
+retention after Clear console.
+
+The localhost production preview was built directly from the Windows checkout
+under WSL. Chromium exercised the real Docker backend and checked Graphite,
+Silver, and System appearance. Screenshots cover the workspace at 1920×1080,
+1440×900, 1366×768, 1024×768, and 500×900. Browser checks also exercised
+keyboard menus, focus restoration, reduced motion, forced colors, a 4,801-line
+source file, a 120-character filename, and source links into Monaco.
+
+Steady-state Quick Run typing produced zero outside-Monaco mutations in the
+paired browser samples. Splitter tests recorded zero React commits and storage
+writes during drag, then one persistence write on release. Five fresh Chromium
+contexts per build produced overlapping startup timings. The main bundle still
+includes Monaco for editor startup, and Vite still reports its chunk-size warning.

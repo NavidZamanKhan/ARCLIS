@@ -1,8 +1,10 @@
 import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+import { AnalysisInspector } from '../analysis/AnalysisInspector.jsx';
 import { analysisMarkers, sourceRanges } from '../analysis/sourceRanges.js';
 import { useAnalysis } from '../analysis/useAnalysis.js';
 import { backendUrl, restrictedDeployment } from '../backend.js';
+import { Button } from '../components/controls.jsx';
 import { DebugPanel } from '../execution/DebugPanel.jsx';
 import { makeExecutionPayload } from '../execution/payload.js';
 import { useExecution } from '../execution/useExecution.js';
@@ -12,7 +14,7 @@ import { QuickOpen } from './QuickOpen.jsx';
 import { SourceEditor } from './SourceEditor.jsx';
 import { Splitter } from './Splitter.jsx';
 import { createQuickRun, quickRunStorage } from './quickRun.js';
-import { WorkspaceInspector } from './WorkspaceInspector.jsx';
+import { EditorPreferences, WorkspaceInspector } from './WorkspaceInspector.jsx';
 import { WorkspaceToolbar } from './WorkspaceToolbar.jsx';
 import { editorDefaults, readEditorPreferences, saveEditorPreferences } from './editorPreferences.js';
 import { clampSize, panelOptions } from './panelLayout.js';
@@ -34,7 +36,7 @@ const UploadInput = memo(function UploadInput({ inputRef, onChange }) {
   );
 });
 
-export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar, markersByFile = emptyMarkers }) {
+export function Workspace({ hidden, layout, onResize, showPanel, theme, appearance, toolbar, markersByFile = emptyMarkers }) {
   const viewport = useRef(null);
   const centerPane = useRef(null);
   const activeDrag = useRef(null);
@@ -42,9 +44,13 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
   const uploadInput = useRef(null);
   const uploadFolder = useRef(null);
   const uploadGeneration = useRef(0);
+  const lab = useRef(null);
+  const labTrigger = useRef(null);
   const [quick, setQuick] = useState(true);
   const [quickDebug, setQuickDebug] = useState(true);
   const [quickInspector, setQuickInspector] = useState(false);
+  const [labOpen, setLabOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [exampleOpen, setExampleOpen] = useState(false);
   const workspaceKey = quick ? 'quick' : 'projects';
   const readProjectsLive = useCallback((id) => editor.current?.readSource(id, 'projects'), []);
@@ -167,6 +173,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
     setBuildSources(new Map());
     setInspectorMode('file');
     setQuickInspector(false);
+    setLabOpen(false);
     execution.reset();
     analysis.reset();
     setQuick(!quick);
@@ -178,14 +185,22 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
     if (!file || file.id === project.activeId) return;
     analysis.reset();
     setLocation(null);
-    if (inspectorMode === 'analysis') setQuickInspector(false);
+    setLabOpen(false);
     selectFile(file.id);
   }
 
-  function showInspector(mode) {
-    if (quick) setQuickInspector(true);
-    else showPanel('inspector');
-    setInspectorMode(mode);
+  function openLab() {
+    if (!labOpen) labTrigger.current = document.activeElement;
+    setLabOpen(true);
+  }
+
+  function closeLab() {
+    setLabOpen(false);
+    if (labTrigger.current instanceof HTMLElement && labTrigger.current.isConnected && !labTrigger.current.disabled) {
+      labTrigger.current.focus();
+    } else {
+      setEditorFocusRequest((request) => request + 1);
+    }
   }
 
   function currentSource(file) {
@@ -215,12 +230,15 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
   function goToAnalysisRange(range) {
     if (!snapshot || staleAnalysis) return;
     const position = locateAnalysisRange(range);
-    if (position) goToLocation({ id: snapshot.id, ...position });
+    if (position) {
+      if (window.matchMedia?.('(max-width: 67rem)').matches) setLabOpen(false);
+      goToLocation({ id: snapshot.id, ...position });
+    }
   }
 
   function analyzeActiveFile() {
     if (!canAnalyze) return;
-    showInspector('analysis');
+    openLab();
     void analysis.start(activeFile, currentSource(activeFile), analysisLanguage);
   }
 
@@ -257,7 +275,11 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
       saveNow();
     } else if (!quick && key === 'p' && !event.shiftKey) {
       event.preventDefault();
-      setQuickOpen(true);
+      setQuickOpen('files');
+    } else if (key === 'k' && !event.shiftKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      setQuickOpen('commands');
     } else if (key === 'enter') {
       event.preventDefault();
       event.stopPropagation();
@@ -330,6 +352,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
       uploadGeneration.current++;
       execution.reset();
       analysis.reset();
+      setLabOpen(false);
       setBuildSources(new Map());
       setLocation(null);
       setInspectorMode('file');
@@ -396,9 +419,13 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
     setPreferences((previous) => ({ ...previous, [key]: value }));
   }, []);
   const resetPreferences = useCallback(() => setPreferences(editorDefaults), []);
-  const closeQuickInspector = useCallback(() => setQuickInspector(false), []);
   const handleCloseTab = useCallback((id) => updateProject((state) => closeTab(state, id)), [updateProject]);
-  const openQuickOpen = useCallback(() => setQuickOpen(true), []);
+  const openQuickOpen = useCallback(() => setQuickOpen('files'), []);
+  const openCommands = useCallback(() => setQuickOpen('commands'), []);
+
+  useEffect(() => {
+    if (labOpen) lab.current?.focus();
+  }, [labOpen]);
   const createNewFile = useCallback(() => {
     setFeedback(null);
     setDialog({ type: 'new-file', item: undefined });
@@ -479,14 +506,23 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
     <>
       <WorkspaceToolbar
         {...toolbar} theme={theme} layout={visibleLayout} showPreview={hidden} quick={quick}
-        togglePanel={(panel) => quick && panel === 'debug' ? setQuickDebug(!quickDebug) : toolbar.togglePanel(panel)}
+        togglePanel={(panel) => {
+          if (!quick) toolbar.togglePanel(panel);
+          else if (panel === 'debug') setQuickDebug(!quickDebug);
+          else if (panel === 'inspector') setQuickInspector(!quickInspector);
+        }}
         resetLayout={() => {
-          if (quick) { setQuickDebug(true); setQuickInspector(false); }
+          if (quick) {
+            setQuickDebug(true);
+            setQuickInspector(false);
+          }
+          setLabOpen(false);
           toolbar.resetLayout();
         }}
         switchWorkspace={switchWorkspace} language={analysisLanguage} switchLanguage={switchLanguage}
-        showExample={() => currentSource(activeFile).length ? setExampleOpen(true) : insertExample()}
-        openPreferences={() => showInspector('file')} supportsAnalysis={supportsAnalysis} loading={loading}
+        showExample={(event) => currentSource(activeFile).length ? setExampleOpen(event.currentTarget) : insertExample()}
+        openPreferences={() => setSettingsOpen(true)} openCommands={openCommands}
+        supportsAnalysis={supportsAnalysis} loading={loading}
         target={loading ? null : target} execution={execution} runTarget={() => runTarget()}
         canAnalyze={Boolean(canAnalyze)} analyzeActiveFile={analyzeActiveFile} analysisStatus={analysis.state?.status}
         canRun={canRun} restricted={restrictedDeployment}
@@ -505,7 +541,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
           <p role="status">Opening workspace…</p>
         </main>
       ) : (
-        <main className="workspace-layout" aria-label="Workspace" ref={viewport} hidden={hidden} style={layoutTracks}>
+        <main className="workspace-layout" data-mode={workspaceKey} aria-label="Workspace" ref={viewport} hidden={hidden} style={layoutTracks}>
           {!quick && <ProjectNavigator
             project={project} activeFile={activeFile} openFile={selectFile} visible={layout.navigator.visible}
             choose={choose} reveal={reveal} feedback={feedback}
@@ -514,17 +550,31 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
           />}
           {splitter('navigator')}
           <div className="workspace-center" ref={centerPane} style={centerTracks}>
+            <div className="workspace-editing" data-lab-open={labOpen}>
             <SourceEditor
               ref={editor} files={files} activeFile={activeFile} tabs={project.tabs} modified={modified} quick={quick}
               openFile={selectFile} closeTab={handleCloseTab}
-              revealFolder={revealFolder} theme={theme} hidden={hidden} preferences={preferences}
+              revealFolder={revealFolder} theme={appearance} hidden={hidden} preferences={preferences}
               markersByFile={markers} onLineCount={handleLineCount} onFileEdited={handleFileEdited}
               onBeforeDispose={handleBeforeEditorDispose} location={location}
               showQuickOpen={openQuickOpen} createFile={createNewFile}
               focusRequest={editorFocusRequest}
             />
+            {labOpen && (
+              <div className="workspace-lab" role="region" aria-label="Compiler Lab" tabIndex={-1} ref={lab}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && !event.defaultPrevented) {
+                    event.preventDefault();
+                    closeLab();
+                  }
+                }}>
+                <AnalysisInspector state={analysis.state} stale={staleAnalysis}
+                  navigate={goToAnalysisRange} onClose={closeLab} />
+              </div>
+            )}
+            </div>
             {splitter('debug')}
-            <DebugPanel visible={visibleLayout.debug.visible} execution={execution} theme={theme} workspaceHidden={hidden}
+            <DebugPanel visible={visibleLayout.debug.visible} execution={execution} theme={appearance} workspaceHidden={hidden}
               target={target} runCase={quick || !canRun || !entry?.sumTemplate ? null : runTarget}
               issues={quick ? issues : []} goToLocation={goToLocation} />
           </div>
@@ -538,9 +588,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
             resetPreferences={resetPreferences}
             target={target} execution={execution} issueCount={quick ? 0 : issues.length}
             showIssues={openIssues}
-            mode={inspectorMode} setMode={setInspectorMode} analysis={analysis.state}
-            closeInspector={quick ? closeQuickInspector : null}
-            staleAnalysis={staleAnalysis} goToAnalysisRange={goToAnalysisRange}
+            mode={inspectorMode} setMode={setInspectorMode} openLab={openLab}
           />
           <UploadInput inputRef={uploadInput} onChange={onUploadChange} />
           {dialog && (
@@ -551,30 +599,66 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
             />
           )}
           {quickOpen && (
-            <QuickOpen files={files} close={() => setQuickOpen(false)} openFile={(id) => {
+            <QuickOpen files={quick ? [] : files} commandMode={quickOpen === 'commands'}
+              commands={quickOpen === 'commands' ? [
+                { id: 'run', title: 'Run code', action: () => runTarget(), enabled: canRun && target && !execution.active },
+                { id: 'stop', title: 'Stop execution', action: execution.stop, enabled: execution.active },
+                { id: 'analyze', title: 'Analyze current file', keywords: 'Compiler Lab tokens AST', action: analyzeActiveFile, enabled: canAnalyze },
+                { id: 'lab', title: 'Open Compiler Lab', action: openLab, enabled: true },
+                { id: 'prefs', title: 'Editor preferences', keywords: 'settings font indentation', action: () => setSettingsOpen(true), enabled: true },
+                { id: 'console', title: visibleLayout.debug.visible ? 'Hide console' : 'Show console', action: () => quick
+                  ? setQuickDebug(!quickDebug) : toolbar.togglePanel('debug'), enabled: true },
+                { id: 'mode', title: quick ? 'Switch to Projects' : 'Switch to Quick Run', action: switchWorkspace, enabled: !execution.active },
+                { id: 'new', title: 'New source file', action: createNewFile, enabled: !quick },
+                { id: 'find', title: 'Find in project', action: () => showNavigatorMode('search'), enabled: !quick },
+              ].filter(({ enabled }) => enabled) : []} close={() => setQuickOpen(false)} openFile={(id) => {
               selectFile(id);
               setEditorFocusRequest((request) => request + 1);
             }} />
           )}
-          {exampleOpen && <ExampleDialog close={() => setExampleOpen(false)} insert={insertExample} />}
+          {settingsOpen && <SettingsDialog close={() => setSettingsOpen(false)} preferences={preferences}
+            setPreference={setPreference} resetPreferences={resetPreferences} />}
+          {exampleOpen && <ExampleDialog trigger={exampleOpen} close={() => setExampleOpen(false)} insert={insertExample} />}
         </main>
       )}
     </>
   );
 }
 
-function ExampleDialog({ close, insert }) {
+function ExampleDialog({ close, insert, trigger }) {
   const dialog = useRef(null);
-  useEffect(() => { dialog.current.showModal(); }, []);
+  useEffect(() => { if (!dialog.current.open) dialog.current.showModal(); }, []);
+  function dismiss(action = close) {
+    dialog.current.close();
+    trigger.focus();
+    action();
+  }
   return (
     <dialog ref={dialog} className="layout-dialog" aria-labelledby="replace-draft-heading"
-      onCancel={(event) => { event.preventDefault(); close(); }}>
+      onCancel={(event) => { event.preventDefault(); dismiss(); }}>
       <h2 id="replace-draft-heading">Replace this draft with an example?</h2>
       <p>You can undo the replacement in the editor.</p>
       <div className="layout-dialog-actions">
-        <button type="button" onClick={close} autoFocus>Cancel</button>
-        <button type="button" onClick={insert}>Replace draft</button>
+        <Button onClick={() => dismiss()} autoFocus>Cancel</Button>
+        <Button variant="primary" onClick={() => dismiss(insert)}>Replace draft</Button>
       </div>
+    </dialog>
+  );
+}
+
+function SettingsDialog({ close, ...editorPreferences }) {
+  const dialog = useRef(null);
+  useEffect(() => { if (!dialog.current.open) dialog.current.showModal(); }, []);
+  function dismiss() {
+    dialog.current.close();
+    close();
+  }
+  return (
+    <dialog ref={dialog} className="layout-dialog settings-dialog" aria-labelledby="editor-settings-title"
+      onCancel={(event) => { event.preventDefault(); dismiss(); }}>
+      <h2 id="editor-settings-title">Editor preferences</h2>
+      <EditorPreferences {...editorPreferences} />
+      <div className="layout-dialog-actions"><Button onClick={dismiss}>Done</Button></div>
     </dialog>
   );
 }

@@ -7,14 +7,25 @@ import { defaultLayout, readLayout, saveLayout } from './workspace/panelLayout.j
 
 export default function App() {
   const [theme, setTheme] = useState(readTheme);
+  const [systemLight, setSystemLight] = useState(() => window.matchMedia?.('(prefers-color-scheme: light)').matches ?? false);
+  const appearance = theme === 'system' ? (systemLight ? 'silver' : 'graphite') : theme;
   const [showPreview, setShowPreview] = useState(false);
   const [layout, setLayout] = useState(readLayout);
   const lastSavedLayout = useRef(layout);
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.theme = appearance;
     saveTheme(theme);
-  }, [theme]);
+  }, [appearance, theme]);
+
+  useEffect(() => {
+    const preference = window.matchMedia?.('(prefers-color-scheme: light)');
+    if (!preference) return undefined;
+    const update = () => setSystemLight(preference.matches);
+    update();
+    preference.addEventListener('change', update);
+    return () => preference.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     if (lastSavedLayout.current === layout) return;
@@ -56,13 +67,13 @@ export default function App() {
     <div className="app-frame min-h-svh bg-workspace">
       <Workspace
         hidden={showPreview} layout={layout} onResize={resizePanel} theme={theme}
-        showPanel={showPanel}
+        appearance={appearance} showPanel={showPanel}
         toolbar={toolbar}
       />
       {showPreview && (
         <main className="preview">
-          <h1>Cupertino Graphite</h1>
-          <p className="preview-description">Preview source, controls, and status in both workspace themes.</p>
+          <h1>ARCLIS Kit</h1>
+          <p className="preview-description">Preview editor syntax, controls, and execution states in the current appearance.</p>
           <ComponentPreview />
         </main>
       )}

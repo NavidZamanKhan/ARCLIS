@@ -213,7 +213,7 @@ test('keeps the editor available and retries when the loopback backend is offlin
   await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeDisabled();
   await replaceSource(page, 'int main(void) { return 0; }');
   await page.getByRole('button', { name: 'View', exact: true }).click();
-  await page.getByRole('button', { name: 'Retry services', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Retry services', exact: true }).click();
   await expect(status(page)).toHaveText('Ready');
   await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled();
 });

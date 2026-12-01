@@ -1,0 +1,452 @@
+.analysis-inspector.compiler-lab {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 0;
+  overflow: auto;
+  padding: 0;
+  container-type: inline-size;
+  background: var(--surface-workspace);
+  color: var(--text-primary);
+}
+
+.workspace-lab > .compiler-lab {
+  height: 100%;
+}
+
+.compiler-lab .lab-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-inspector);
+}
+
+.compiler-lab .lab-identity,
+.compiler-lab .lab-metadata {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.compiler-lab .lab-identity svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.compiler-lab .lab-identity h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.compiler-lab .lab-metadata {
+  grid-column: 1 / -1;
+  gap: var(--space-2) var(--space-3);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.compiler-lab .analysis-file {
+  margin: 0;
+  padding: 0;
+  color: var(--text-primary);
+  font-family: var(--code-font);
+  font-weight: 500;
+}
+
+.compiler-lab .lab-close {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.compiler-lab .lab-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-6);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.compiler-lab .lab-scope-guide[open] {
+  flex-basis: 100%;
+}
+
+.compiler-lab .lab-summary p,
+.compiler-lab .lab-phase-heading p {
+  margin: 0;
+  padding: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.compiler-lab .lab-summary [role="status"] {
+  font-weight: 600;
+}
+
+.compiler-lab .lab-scope-guide {
+  max-width: 74ch;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.compiler-lab .lab-scope-guide summary {
+  width: fit-content;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.compiler-lab .lab-scope-guide p {
+  margin: var(--space-2) 0 0 1rem;
+}
+
+.compiler-lab .lab-layout {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(9.75rem, 25%) minmax(0, 1fr);
+  flex: 1;
+}
+
+.compiler-lab .analysis-views {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-inline-end: 1px solid var(--border-subtle);
+  background: var(--surface-inspector);
+}
+
+.compiler-lab .analysis-views button {
+  display: flex;
+  min-height: 2.25rem;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.compiler-lab .analysis-views button[aria-pressed="true"] {
+  border-color: var(--border-subtle);
+  background: var(--surface-selection-inactive);
+  color: var(--text-primary);
+  font-weight: 650;
+}
+
+.compiler-lab .lab-diagnostic-count {
+  color: var(--signal-error);
+  font: 0.6875rem var(--code-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.compiler-lab .lab-result-view {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+}
+
+.compiler-lab .lab-phase-heading {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+}
+
+.compiler-lab .lab-phase-heading h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.compiler-lab .lab-filters {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.compiler-lab .lab-search {
+  display: flex;
+  min-width: 8rem;
+  min-height: 2.125rem;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--control-radius);
+  background: var(--surface-console);
+  color: var(--text-secondary);
+}
+
+.compiler-lab .lab-search svg {
+  flex: none;
+}
+
+.compiler-lab .lab-search input {
+  min-width: 0;
+  flex: 1;
+  align-self: stretch;
+  padding: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+}
+
+.compiler-lab .lab-filters select {
+  max-width: 100%;
+  min-height: 2.125rem;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--control-radius);
+  background: var(--surface-console);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+}
+
+.compiler-lab .lab-search:focus-within,
+.compiler-lab .lab-filters select:focus-visible,
+.compiler-lab .lab-scope-guide summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.compiler-lab .lab-match-count {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compiler-lab .lab-artifacts {
+  grid-row: 3;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  padding-bottom: var(--space-2);
+}
+
+.compiler-lab .lab-table-section + .lab-table-section {
+  margin-top: var(--space-4);
+}
+
+.compiler-lab .lab-table-section h4,
+.compiler-lab .lab-phase-heading h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.compiler-lab .lab-table-section h4 {
+  margin: 0 0 var(--space-2);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.compiler-lab .lab-table-section h4 span,
+.compiler-lab .lab-phase-heading h3 span {
+  color: var(--text-secondary);
+  font: 0.6875rem var(--code-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.compiler-lab .lab-table-wrap,
+.compiler-lab .lab-tree,
+.compiler-lab .lab-diagnostics {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--control-radius);
+  background: var(--surface-console);
+}
+
+.compiler-lab .lab-table-wrap {
+  overflow: auto;
+}
+
+.compiler-lab .lab-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: 0.8125rem;
+}
+
+.compiler-lab .lab-table :is(td, th) {
+  padding: var(--space-2) var(--space-3);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.compiler-lab .lab-table th {
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-inspector);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.compiler-lab .lab-table tbody tr + tr {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.compiler-lab .lab-table td:first-child {
+  width: 45%;
+  padding: 0;
+}
+
+.compiler-lab .lab-table :is(th, td):last-child {
+  min-width: 4.5rem;
+  width: 1%;
+  white-space: nowrap;
+}
+
+.compiler-lab .analysis-location {
+  min-height: 2.125rem;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  line-height: 1.25;
+}
+
+.compiler-lab .analysis-line {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compiler-lab .analysis-location:disabled {
+  color: var(--text-secondary);
+}
+
+.compiler-lab .analysis-list {
+  padding: var(--space-1);
+}
+
+.compiler-lab .analysis-branch > .analysis-list {
+  margin-inline-start: var(--space-3);
+  padding-inline-start: var(--space-1);
+}
+
+.compiler-lab .analysis-node {
+  align-items: center;
+}
+
+.compiler-lab .analysis-expand,
+.compiler-lab .lab-tree-spacer {
+  display: grid;
+  width: 1.875rem;
+  min-height: 2.125rem;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  color: var(--text-secondary);
+}
+
+.compiler-lab .lab-node-name {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.compiler-lab .lab-diagnostics {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.compiler-lab .lab-diagnostics li + li {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.compiler-lab .lab-diagnostics small {
+  margin-bottom: var(--space-1);
+  color: var(--signal-error);
+}
+
+.compiler-lab .lab-diagnostics [data-severity="warning"] small {
+  color: var(--signal-warning);
+}
+
+.compiler-lab .lab-diagnostic-message {
+  overflow-wrap: anywhere;
+}
+
+.compiler-lab .analysis-pages {
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.compiler-lab .analysis-pages button {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: var(--space-1);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.compiler-lab .analysis-pages button:disabled {
+  color: var(--text-muted);
+}
+
+.compiler-lab .lab-empty {
+  margin: 0;
+  padding: var(--space-3) var(--space-6);
+  line-height: 1.5;
+}
+
+.compiler-lab .lab-artifacts .lab-empty {
+  padding-inline: 0;
+}
+
+@container (max-width: 34rem) {
+  .compiler-lab .lab-header,
+  .compiler-lab .lab-summary,
+  .compiler-lab .lab-result-view {
+    padding-inline: var(--space-3);
+  }
+
+  .compiler-lab .lab-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .compiler-lab .analysis-views {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: var(--space-2) var(--space-3);
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .compiler-lab .analysis-views button {
+    min-height: 2rem;
+    padding-inline: var(--space-2);
+  }
+}

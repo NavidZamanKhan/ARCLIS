@@ -80,8 +80,7 @@ async function pasteEditor(page, source) {
 }
 
 async function setTheme(page, theme) {
-  const label = theme === 'silver' ? 'Silver' : 'Graphite';
-  await page.getByText(label, { exact: true }).click();
+  await page.locator(`.theme-selector label:has(input[value="${theme}"])`).click();
   await page.waitForFunction((expected) => document.documentElement.dataset.theme === expected, theme);
   await page.waitForTimeout(150);
 }
@@ -290,7 +289,7 @@ try {
   await saveShot(vPage, 'editor-preferences-graphite-1440x900.png', { state: 'editor-preferences', theme: 'graphite', viewport: '1440x900' });
 
   await vPage.getByRole('button', { name: 'View', exact: true }).click();
-  await vPage.getByRole('button', { name: 'Design system', exact: true }).click();
+  await vPage.getByRole('menuitem', { name: 'Design system', exact: true }).click();
   await vPage.waitForTimeout(200);
   await saveShot(vPage, 'component-preview-graphite-1440x900.png', { state: 'component-preview', theme: 'graphite', viewport: '1440x900' });
   await setTheme(vPage, 'silver');

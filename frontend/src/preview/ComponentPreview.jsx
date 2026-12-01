@@ -15,10 +15,17 @@ const statuses = [
 const palette = [
   { label: 'Workspace', token: '--surface-workspace' },
   { label: 'Raised surface', token: '--surface-raised' },
-  { label: 'Glass tint', token: '--glass-tint' },
   { label: 'Console', token: '--surface-console' },
   { label: 'Accent', token: '--accent' },
   { label: 'Selection', token: '--surface-selected' },
+  { label: 'Analysis', token: '--signal-analysis' },
+];
+
+const shortcuts = [
+  ['Run', 'Ctrl+Enter'],
+  ['Stop', 'Ctrl+Shift+Enter'],
+  ['Command palette', 'Ctrl+K'],
+  ['Quick Open in Projects', 'Ctrl+P'],
 ];
 
 export function ComponentPreview() {
@@ -89,6 +96,12 @@ export function ComponentPreview() {
               <span>{label}</span>
             </li>
           ))}
+        </ul>
+      </section>
+      <section className="palette" aria-labelledby="kit-keyboard-heading">
+        <h2 id="kit-keyboard-heading">Keyboard shortcuts</h2>
+        <ul className="palette-list">
+          {shortcuts.map(([label, keys]) => <li key={label}>{label}<kbd>{keys}</kbd></li>)}
         </ul>
       </section>
     </>

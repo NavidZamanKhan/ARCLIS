@@ -1,36 +1,6 @@
-/*
- * ARCLIS Known-Defect Regression Suite (Separated from mandatory green *.e2e.js)
- *
- * Every test below encodes an UNWEAKENED assertion for a confirmed pre-existing defect
- * documented during the N01-A baseline. These tests are intentionally expected to FAIL
- * against the pre-N01-B application until their assigned checkpoint resolves the root cause.
- *
- * Promotion rule:
- *   When a checkpoint fixes a defect, move its test out of this file into the mandatory
- *   green suite (*.e2e.js) so future regressions break CI immediately.
- *
- * Assigned checkpoints:
- *   ISS-001 -> N03 (Toolbar control overlap in Quick Run & Projects at 1024x768)
- *   ISS-002 -> N03 (ExampleDialog unstyled buttons & Escape focus loss)
- *   ISS-007 -> N04 (Navigator 3-mode selector wrapping Issues onto row 2)
- *   ISS-008 -> N03 (LayoutMenu missing ARIA menu semantics & ArrowDown navigation)
- *   ISS-012 -> N01-E (AnalysisInspector "1 diagnostics" pluralization grammar)
- *   ISS-014 -> N01-D (Clear console unmounting/disposing xterm TerminalSurface)
- *
- * Resolved & promoted:
- *   ISS-004 -> Resolved in N01-C and promoted to e2e/splitter-resize.e2e.js.
- *   ISS-015 -> Resolved in N01-B and promoted to e2e/editor-isolation.e2e.js.
- *
- * Note: ISS-005 (PagedList stale page state when `items` shrinks while mounted) is
- * reproduced in tests/known-defects.known.jsx because full E2E Analyze currently
- * unmounts AnalysisResults during status==='running'.
- */
-
 import { expect, test } from '@playwright/test';
 
 const navigatorPane = (page) => page.getByRole('complementary', { name: 'Navigator' });
-const debugPane = (page) => page.getByRole('region', { name: 'Debug' });
-const status = (page) => page.getByRole('status', { name: 'Execution status' });
 
 async function openProjectsWithSamples(page) {
   await page.goto('/');
@@ -55,9 +25,14 @@ async function replaceSource(page, source) {
 test('[ISS-001][N03] Quick Run and Projects toolbar controls do not overlap at 1024x768', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   const collectOverlaps = () => page.evaluate(() => {
-    const items = [...document.querySelectorAll(
-      'header .source-buttons > *, header .execution-status, header .toolbar-entry, header .workspace-toolbar-actions > *',
-    )]
+    const items = [...document.querySelectorAll([
+      'header .workspace-switch',
+      'header .source-buttons > *',
+      'header .execution-status',
+      'header .toolbar-entry',
+      'header .activity-duration',
+      'header .workspace-toolbar-actions > *',
+    ].join(', '))]
       .map((el) => ({ label: el.getAttribute('aria-label') || el.textContent.trim(), rect: el.getBoundingClientRect() }))
       .filter(({ rect }) => rect.width > 0 && rect.height > 0);
     const hits = [];
@@ -138,32 +113,40 @@ test('[ISS-008][N03] LayoutMenu exposes ARIA menu semantics and supports ArrowDo
   expect(focusInsideMenu).toBe(true);
 });
 
-test('[ISS-012][N01-E] AnalysisInspector uses singular grammar for a single diagnostic', async ({ page }) => {
+test('opens editor preferences from the command palette and restores focus on Escape', async ({ page }) => {
   await page.goto('/');
-  await replaceSource(page, 'int main(void) { return undeclared_single_var; }\n');
-  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  const trigger = page.getByRole('button', { name: 'Command palette' });
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  await trigger.click();
+  const search = palette.getByRole('combobox', { name: 'Find a command or file' });
+  await expect(search).toBeFocused();
+  await search.fill('editor pref');
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(trigger).toBeFocused();
 
-  const panel = page.getByRole('region', { name: 'C analysis' });
-  const statusNote = panel.getByRole('status');
-  await expect(statusNote).toBeVisible();
-  await expect(statusNote).toHaveText('1 diagnostic');
+  await page.keyboard.press('Control+k');
+  await search.fill('settings');
+  await expect(palette.getByRole('option', { name: 'Editor preferences' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  const settings = page.getByRole('dialog', { name: 'Editor preferences' });
+  await expect(settings).toBeVisible();
+  await settings.getByLabel('Font size').selectOption('18');
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.locator('.source-editor-host .view-lines')).toHaveCSS('font-size', '18px');
 });
 
-test('[ISS-014][N01-D] Clear console clears output without unmounting the xterm instance', async ({ page }) => {
+test('System appearance follows the browser and preserves its selection after reload', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
-  await replaceSource(page, '#include <stdio.h>\nint main(void) { puts("keep-xterm"); return 0; }\n');
-  await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(status(page)).toHaveText('Completed');
-  await expect(debugPane(page).locator('.xterm-rows')).toContainText('keep-xterm');
-
-  await page.evaluate(() => {
-    window.__xtermInstance = document.querySelector('#workspace-debug .xterm');
-  });
-  await debugPane(page).getByRole('button', { name: 'Clear console', exact: true }).click();
-
-  const preserved = await page.evaluate(() => {
-    const current = document.querySelector('#workspace-debug .xterm');
-    return Boolean(current) && current === window.__xtermInstance;
-  });
-  expect(preserved).toBe(true);
+  await page.getByText('System', { exact: true }).click();
+  const root = page.locator('html');
+  await expect(root).toHaveAttribute('data-theme', 'silver');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(root).toHaveAttribute('data-theme', 'graphite');
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'System' })).toBeChecked();
+  await expect(root).toHaveAttribute('data-theme', 'graphite');
 });
