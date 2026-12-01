@@ -175,7 +175,7 @@
 .compiler-lab .lab-layout {
   display: grid;
   min-height: 0;
-  grid-template-columns: minmax(9.75rem, 25%) minmax(0, 1fr);
+  grid-template-columns: minmax(12rem, 28%) minmax(0, 1fr);
   flex: 1;
 }
 

@@ -44,8 +44,8 @@ test('opens the Compiler Lab only on demand and filters real C results across al
   await expect(lab.getByLabel('Applied optimization passes').getByText('Constant folding')).toBeVisible();
 
   await lab.getByRole('button', { name: 'Target Code', exact: true }).click();
-  await expect(lab.getByText('x86_64-linux-gnu')).toBeVisible();
-  await expect(lab.getByText('System V AMD64')).toBeVisible();
+  await expect(lab.getByText('x86_64-linux-gnu', { exact: true })).toBeVisible();
+  await expect(lab.getByText('System V AMD64', { exact: true })).toBeVisible();
   await expect(lab.getByLabel('Generated x86-64 assembly')).toContainText('call twice');
 
   await lab.getByRole('button', { name: 'Close Compiler Lab' }).click();

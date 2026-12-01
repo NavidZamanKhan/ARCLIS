@@ -444,7 +444,12 @@ function ResultView({ view, report, navigate, python, sourcePath }) {
           </label>
           {categories.length > 1 && (
             <CompactSelect aria-label={phase.filterLabel} value={category} onChange={(event) => setCategory(event.target.value)}>
-              <option value="">All {phase.filterLabel.split(' ').at(-1).toLowerCase()}s</option>
+              <option value="">
+                {(() => {
+                  const noun = phase.filterLabel.split(' ').at(-1).toLowerCase();
+                  return 'All ' + (noun.endsWith('s') ? noun + 'es' : noun + 's');
+                })()}
+              </option>
               {categories.map((option) => <option key={option}>{option}</option>)}
             </CompactSelect>
           )}
