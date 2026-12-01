@@ -12,13 +12,13 @@
  * Assigned checkpoints:
  *   ISS-001 -> N03 (Toolbar control overlap in Quick Run & Projects at 1024x768)
  *   ISS-002 -> N03 (ExampleDialog unstyled buttons & Escape focus loss)
- *   ISS-004 -> N01-C (Splitter drag localStorage writes on every pointermove)
  *   ISS-007 -> N04 (Navigator 3-mode selector wrapping Issues onto row 2)
  *   ISS-008 -> N03 (LayoutMenu missing ARIA menu semantics & ArrowDown navigation)
  *   ISS-012 -> N01-E (AnalysisInspector "1 diagnostics" pluralization grammar)
  *   ISS-014 -> N01-D (Clear console unmounting/disposing xterm TerminalSurface)
  *
  * Resolved & promoted:
+ *   ISS-004 -> Resolved in N01-C and promoted to e2e/splitter-resize.e2e.js.
  *   ISS-015 -> Resolved in N01-B and promoted to e2e/editor-isolation.e2e.js.
  *
  * Note: ISS-005 (PagedList stale page state when `items` shrinks while mounted) is
@@ -109,35 +109,6 @@ test('[ISS-002][N03] ExampleDialog uses styled dialog buttons and restores focus
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(examplesBtn).toBeFocused();
-});
-
-test('[ISS-004][N01-C] Splitter drag commits arclis.layout once on pointerup instead of every pointermove', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.__arclisLayoutWrites = 0;
-    const original = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      if (this === window.localStorage && key === 'arclis.layout') {
-        window.__arclisLayoutWrites += 1;
-      }
-      return original.call(this, key, value);
-    };
-  });
-
-  await openProjectsWithSamples(page);
-  await page.evaluate(() => { window.__arclisLayoutWrites = 0; });
-
-  const box = await page.locator('.splitter-navigator').boundingBox();
-  const sx = box.x + box.width / 2;
-  const sy = box.y + box.height / 2;
-  await page.mouse.move(sx, sy);
-  await page.mouse.down();
-  for (let step = 1; step <= 20; step++) {
-    await page.mouse.move(sx + step * 3, sy);
-  }
-  await page.mouse.up();
-
-  const writes = await page.evaluate(() => window.__arclisLayoutWrites);
-  expect(writes).toBeLessThanOrEqual(2);
 });
 
 test('[ISS-007][N04] Navigator mode selector places Files, Search, and Issues on one horizontal row', async ({ page }) => {
