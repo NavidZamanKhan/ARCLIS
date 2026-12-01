@@ -9,6 +9,8 @@ function terminalTheme() {
   return {
     foreground: color('text-primary'),
     background: color('surface-console'),
+    cursor: color('text-primary'),
+    cursorAccent: color('surface-console'),
     selectionBackground: color('surface-selected'),
     red: color('signal-error'),
     yellow: color('signal-warning'),

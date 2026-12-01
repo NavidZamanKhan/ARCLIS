@@ -1,0 +1,86 @@
+.workspace-debug .debug-bar {
+  row-gap: 0;
+}
+
+.workspace-debug .debug-views button {
+  min-height: 2.25rem;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  font-weight: 550;
+}
+
+.workspace-debug .debug-views button[aria-pressed="true"] {
+  border-block-end-color: var(--accent);
+  background: transparent;
+}
+
+.debug-telemetry {
+  margin-inline-end: var(--space-2);
+  color: var(--text-secondary);
+  font: 0.6875rem var(--code-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.workspace-debug :is(.debug-views, .debug-actions, .console-input) button:enabled:active {
+  background: var(--surface-selected);
+  color: var(--selection-ink);
+}
+
+.debug-console .terminal-frame {
+  position: relative;
+}
+
+.terminal-surface .xterm .xterm-viewport {
+  background-color: var(--surface-console);
+}
+
+.debug-console .debug-empty {
+  position: absolute;
+  inset: var(--space-1) auto auto 0;
+}
+
+.debug-console .console-input {
+  padding-inline: var(--space-3);
+  background: var(--surface-workspace);
+}
+
+.console-input .console-eof {
+  margin-inline-start: auto;
+}
+
+.debug-report.debug-build,
+.debug-report.debug-details {
+  padding: var(--space-3) var(--space-4);
+  line-height: 1.55;
+}
+
+.debug-build .debug-result {
+  margin-block-end: var(--space-2);
+}
+
+.debug-report.debug-build pre {
+  margin-block-start: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--control-radius);
+  background: var(--surface-workspace);
+  color: var(--text-primary);
+}
+
+.debug-details dl {
+  align-items: baseline;
+  column-gap: var(--space-4);
+}
+
+.debug-details dd {
+  color: var(--text-primary);
+}
+
+.debug-details .debug-value {
+  font-family: var(--code-font);
+}
+
+.debug-details dl + p {
+  margin-block-start: var(--space-2);
+}

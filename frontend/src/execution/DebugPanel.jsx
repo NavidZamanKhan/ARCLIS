@@ -4,6 +4,7 @@ import { Copy, Terminal, Trash2 } from 'lucide-react';
 import { languages } from '../workspace/projectFiles.js';
 import { IssueList } from '../workspace/SourceLocations.jsx';
 import { TestCases } from './TestCases.jsx';
+import './terminal.css';
 
 const views = { console: 'Console', build: 'Build log', details: 'Execution details', tests: 'Test cases' };
 const TerminalSurface = lazy(() => import('./TerminalSurface.jsx'));
@@ -21,6 +22,9 @@ function ProgramConsole({ execution, theme, visible }) {
   const shown = draft?.sequence === run.sequence ? draft : null;
   const line = shown?.pending?.line ?? shown?.text.split('\n', 1)[0] ?? '';
   const moreInput = shown?.text.includes('\n') || (shown?.pending && shown.text);
+  const showEmpty = !active && !run.frames.length && !line;
+  // Clearing the transcript preserves the run target and the mounted terminal.
+  const showTerminal = Boolean(run.target) || !showEmpty;
 
   function update(next) {
     latest.current = next;
@@ -77,23 +81,26 @@ function ProgramConsole({ execution, theme, visible }) {
   return (
     <>
       <div className="terminal-frame">
-        {(active || run.frames.length > 0 || line) && (
-          <Suspense fallback={<p className="debug-empty">Opening console…</p>}>
+        {showTerminal && (
+          <Suspense fallback={!showEmpty && <p className="debug-empty">Opening console…</p>}>
             <TerminalSurface frames={run.frames} draft={line} theme={theme} visible={visible}
               inputEnabled={enabled} onInput={stage} onKey={key} />
           </Suspense>
         )}
-        {!run.frames.length && !active && !line && <p className="debug-empty">No program output.</p>}
+        {showEmpty && <p className="debug-empty">No program output.</p>}
       </div>
       {shown?.error && <p className="console-notice" role="alert">{shown.error}</p>}
       {enabled && moreInput && <p className="console-notice">More pasted input is queued.</p>}
-      <div className="console-input">
-        {enabled && <span>Type in the console. Enter sends a line. Inactivity limit is 30 seconds.</span>}
-        {run.inputClosed && <span>Input closed.</span>}
-        {!enabled && shown?.text && <span>Unsent input from this run is shown above.</span>}
-        {shown?.text && <button type="button" onClick={() => update({ ...current(), text: '', error: '' })}>Clear staged input</button>}
-        <button type="button" disabled={!enabled || Boolean(shown?.pending || shown?.text)} onClick={() => void submit(true)}>Send EOF</button>
-      </div>
+      {(enabled || (active && run.inputClosed) || shown?.text) && (
+        <div className="console-input">
+          {enabled && <span>Type in the console. Enter sends a line. Inactivity limit is 30 seconds.</span>}
+          {active && run.inputClosed && <span>Input closed.</span>}
+          {!enabled && shown?.text && <span>Unsent input from this run is shown above.</span>}
+          {shown?.text && <button type="button" onClick={() => update({ ...current(), text: '', error: '' })}>Clear staged input</button>}
+          {enabled && <button className="console-eof" type="button" title="Send EOF (Ctrl+D)"
+            disabled={Boolean(shown?.pending || shown?.text)} onClick={() => void submit(true)}>Send EOF</button>}
+        </div>
+      )}
     </>
   );
 }
@@ -126,6 +133,9 @@ export function DebugPanel({ visible, workspaceHidden, theme, execution, target,
           ))}
         </div>
         <div className="debug-actions" role="group" aria-label="Console actions">
+          {run.result?.exit_code != null && (
+            <span className="debug-telemetry">Exit {run.result.exit_code} · {run.result.execution_time_ms} ms</span>
+          )}
           <button type="button" title="Copy output" aria-label="Copy output" disabled={!run.frames.length} onClick={copy}>
             <Copy size={14} aria-hidden="true" />
           </button>
@@ -140,17 +150,17 @@ export function DebugPanel({ visible, workspaceHidden, theme, execution, target,
         {run.error && <p className="console-notice" role="alert">{run.error}</p>}
         {clipboard?.sequence === run.sequence && <p className="console-notice" aria-live="polite">{clipboard.message}</p>}
       </div>
-      <div className="debug-report" hidden={view !== 'build'}>
+      <div className="debug-report debug-build" hidden={view !== 'build'}>
         {run.build && <p className="debug-result">Build {run.build.toLowerCase()}</p>}
         {issues?.length > 0 && <IssueList issues={issues} goToLocation={goToLocation} />}
         {run.log ? <pre>{run.log}</pre> : <p>No compiler messages.</p>}
       </div>
-      <div className="debug-report" hidden={view !== 'details'}>
+      <div className="debug-report debug-details" hidden={view !== 'details'}>
         <dl>
           <dt>Status</dt><dd>{label}</dd>
           {run.target && <><dt>Target</dt><dd>{run.target.entry_file} ({languages[run.target.language]})</dd></>}
-          {run.result?.exit_code != null && <><dt>Exit code</dt><dd>{run.result.exit_code}</dd></>}
-          {run.result && <><dt>Duration</dt><dd>{run.result.execution_time_ms} ms</dd></>}
+          {run.result?.exit_code != null && <><dt>Exit code</dt><dd className="debug-value">{run.result.exit_code}</dd></>}
+          {run.result && <><dt>Duration</dt><dd className="debug-value">{run.result.execution_time_ms} ms</dd></>}
         </dl>
         {run.error && <p>{run.error}</p>}
       </div>
