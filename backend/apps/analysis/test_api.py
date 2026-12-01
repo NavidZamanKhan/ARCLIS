@@ -7,8 +7,9 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
 from apps.execution.native import NativeLanguage, prepare_native
-from apps.execution.sandbox import SandboxOutcome, Toolchain
+from apps.execution.sandbox import SandboxLimits, SandboxOutcome, Toolchain
 from apps.execution.states import ExecutionState
+from apps.execution.worker import run_job
 from apps.execution.workspace import SourceFile
 
 from .api import AnalysisJSONParser, _slot
@@ -124,6 +125,40 @@ class DockerAnalysisTests(AnalysisRequests):
         self.assertEqual(report["symbols"][0]["name"], "main")
         self.assertEqual(report["scopes"][0]["kind"], "file")
         self.assertEqual([item["operator"] for item in report["ir"]["instructions"] if item["op"] == "binary"], ["*", "+"])
+        self.assertIn("constant-folding", report["optimization"]["applied"])
+        self.assertGreater(report["optimization"]["stats"]["removed"], 0)
+        self.assertEqual(report["codegen"]["architecture"], "x86_64-linux-gnu")
+        self.assertEqual(report["codegen"]["syntax"], "att")
+        self.assertEqual(report["codegen"]["callingConvention"], "System V AMD64")
+        self.assertTrue(report["codegen"]["supported"])
+        self.assertGreater(report["codegen"]["lineCount"], 0)
+        self.assertIn("main:", report["codegen"]["assembly"])
+
+    def test_api_generated_x86_64_assembly_executes_identically_to_gcc(self):
+        source = (
+            "int add(int a, int b) { return a + b; }\n"
+            "int main(void) {\n"
+            "  int x = 2 + 3 * 4;\n"
+            "  if (0) { return 99; }\n"
+            "  return add(x, 6);\n"
+            "}\n"
+        )
+        response = self.post(source)
+        self.assertEqual(response.status_code, 200, response.content)
+        report = response.json()
+        assembly = report["codegen"]["assembly"]
+        job = prepare_native(NativeLanguage.C, [SourceFile("main.c", source)], entry_file="main.c")
+        gcc_res = job.run()
+        self.assertIn(gcc_res.outcome.state, (ExecutionState.COMPLETED, ExecutionState.RUNTIME_FAILED))
+        self.assertEqual(gcc_res.outcome.exit_code, 20)
+        asm_res = run_job(
+            [SourceFile("prog.c", assembly)],
+            Toolchain.C_CPP,
+            ("/bin/sh", "-c", "gcc -x assembler /workspace/prog.c -o /tmp/prog && exec /tmp/prog"),
+            SandboxLimits(),
+        )
+        self.assertIn(asm_res.outcome.state, (ExecutionState.COMPLETED, ExecutionState.RUNTIME_FAILED), asm_res.outcome.stderr)
+        self.assertEqual(asm_res.outcome.exit_code, gcc_res.outcome.exit_code)
 
     def test_real_worker_returns_partial_reports_for_source_errors(self):
         for source, phase, syntax in (
@@ -139,6 +174,8 @@ class DockerAnalysisTests(AnalysisRequests):
                 self.assertEqual(report["semantic_valid"], False if syntax else None)
                 self.assertEqual(report["ast"] is not None, syntax)
                 self.assertIsNone(report["ir"])
+                self.assertIsNone(report["optimization"])
+                self.assertIsNone(report["codegen"])
                 self.assertTrue(report["tokens"])
                 self.assertEqual([item["phase"] for item in report["diagnostics"]], [phase])
 
@@ -180,6 +217,8 @@ class DockerPythonAnalysisTests(AnalysisRequests):
         self.assertTrue(report["syntax_valid"] and report["semantic_valid"])
         self.assertEqual(report["diagnostics"], [])
         self.assertIsNone(report["ir"])
+        self.assertIsNone(report["optimization"])
+        self.assertIsNone(report["codegen"])
         raw = source.encode()
         quoted = next(token for token in report["tokens"] if token["kind"] == "string")
         self.assertEqual(quoted["lexeme"], '"😀"')

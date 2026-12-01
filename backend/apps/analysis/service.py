@@ -24,7 +24,10 @@ PYTHON_COMMAND = ("python3", "-I", "-B", "/opt/arclis/python_analysis.py")
 _TOKENS = {"keyword", "identifier", "integer", "floating", "character", "string",
            "operator", "delimiter", "include", "eof"}
 _DIAGNOSTIC_PHASES = {"lexical", "syntax", "semantic"}
-_PARSER_RECORDS = {"ast", "syntax-result", "symbols", "semantic-result", "ir", "ir-result"}
+_PARSER_RECORDS = {
+    "ast", "syntax-result", "symbols", "semantic-result",
+    "ir", "ir-result", "optimization", "optimization-result", "codegen", "codegen-result",
+}
 _PARSER_LIMITS = {"ast-resource-limit", "parser-resource-limit", "ast-source-limit"}
 
 
@@ -121,13 +124,18 @@ def _collect_report(output, source_size, exit_code):
     syntax = report["syntax-result"]["valid"]
     semantic = report["semantic-result"]["valid"]
     generated = report["ir-result"]["generated"]
+    opt_generated = report["optimization-result"]["generated"]
+    codegen_generated = report["codegen-result"]["generated"]
     if (type(syntax) is not bool or type(generated) is not bool
+            or type(opt_generated) is not bool or type(codegen_generated) is not bool
             or (type(semantic) is not bool if syntax else semantic is not None)
             or report["syntax-result"]["diagnostics"] != syntax_errors
             or report["semantic-result"]["diagnostics"] != semantic_errors
             or syntax != (syntax_errors == 0) or (syntax and semantic != (semantic_errors == 0))
             or ("ast" in report) != syntax or ("symbols" in report) != syntax
-            or ("ir" in report) != generated or generated != (semantic is True)):
+            or ("ir" in report) != generated or generated != (semantic is True)
+            or ("optimization" in report) != opt_generated or opt_generated != generated
+            or ("codegen" in report) != codegen_generated or codegen_generated != generated):
         raise ValueError("Inconsistent analysis results")
     if exit_code == 2 and not syntax and any(code in _PARSER_LIMITS for _, code, _, _ in diagnostics):
         raise AnalysisLimit("The source exceeds the compiler's analysis limits.")
@@ -139,12 +147,58 @@ def _collect_report(output, source_size, exit_code):
         raise ValueError("Invalid AST root")
     symbols = report.get("symbols", {"symbols": [], "scopes": []})
     ir = None
+    optimization = None
+    codegen = None
     if generated:
         ir = {field: _located_array(report["ir"], field, source_size) for field in ("initializers", "instructions")}
+        raw_opt = report["optimization"]
+        raw_opt_ir = raw_opt["ir"]
+        opt_ir = {field: _located_array(raw_opt_ir, field, source_size) for field in ("initializers", "instructions")}
+        applied = raw_opt["applied"]
+        if not isinstance(applied, list) or not all(isinstance(p, str) and p for p in applied):
+            raise ValueError("Invalid applied optimization passes")
+        transformations = raw_opt["transformations"]
+        if not isinstance(transformations, list):
+            raise ValueError("Invalid optimization transformations")
+        for item in transformations:
+            if not isinstance(item, dict) or not all(
+                isinstance(item.get(k), str) for k in ("pass", "section", "before", "after", "reason")
+            ):
+                raise ValueError("Invalid optimization transformation entry")
+            _offsets(item, source_size)
+        stats = raw_opt["stats"]
+        stat_keys = ("originalInitializers", "optimizedInitializers", "originalInstructions", "optimizedInstructions", "removed")
+        if not isinstance(stats, dict) or not all(type(stats.get(k)) is int and stats[k] >= 0 for k in stat_keys):
+            raise ValueError("Invalid optimization stats")
+        optimization = {
+            "ir": opt_ir,
+            "applied": applied,
+            "transformations": transformations,
+            "stats": stats,
+        }
+
+        raw_cg = report["codegen"]
+        if (not all(isinstance(raw_cg.get(k), str) and raw_cg[k] for k in ("architecture", "syntax", "callingConvention"))
+                or type(raw_cg.get("supported")) is not bool
+                or not isinstance(raw_cg.get("limitations"), list)
+                or not all(isinstance(item, str) for item in raw_cg["limitations"])
+                or not isinstance(raw_cg.get("assembly"), str)
+                or type(raw_cg.get("lineCount")) is not int or raw_cg["lineCount"] < 0):
+            raise ValueError("Invalid codegen report")
+        codegen = {
+            "architecture": raw_cg["architecture"],
+            "syntax": raw_cg["syntax"],
+            "callingConvention": raw_cg["callingConvention"],
+            "supported": raw_cg["supported"],
+            "limitations": raw_cg["limitations"],
+            "assembly": raw_cg["assembly"],
+            "lineCount": raw_cg["lineCount"],
+        }
     return {
         "syntax_valid": syntax, "semantic_valid": semantic,
         "tokens": tokens, "ast": ast, "scopes": _located_array(symbols, "scopes", source_size),
         "symbols": _located_array(symbols, "symbols", source_size), "ir": ir,
+        "optimization": optimization, "codegen": codegen,
         "diagnostics": [diagnostics[key] for key in sorted(diagnostics, key=lambda key: key[2:])],
     }
 
@@ -195,6 +249,7 @@ def _collect_python_report(output, source_size, exit_code):
     if bool(diagnostics) == (semantic is True):
         raise ValueError("Inconsistent Python diagnostics")
     return {"syntax_valid": syntax, "semantic_valid": semantic, "tokens": tokens, "ast": ast, "ir": None,
+            "optimization": None, "codegen": None,
             "scopes": _located_array(report, "scopes", source_size),
             "symbols": _located_array(report, "symbols", source_size), "diagnostics": diagnostics}
 
