@@ -164,3 +164,7 @@ paired browser samples. Splitter tests recorded zero React commits and storage
 writes during drag, then one persistence write on release. Five fresh Chromium
 contexts per build produced overlapping startup timings. The main bundle still
 includes Monaco for editor startup, and Vite still reports its chunk-size warning.
+
+Automated WCAG 2.1 AA accessibility checks via `@axe-core/playwright` (`e2e/accessibility.e2e.js`)
+and `prefers-reduced-motion: reduce` checks pass with zero critical or serious
+violations across Graphite, Silver, Compiler Lab, Command Palette, Settings, and ARCLIS Kit.

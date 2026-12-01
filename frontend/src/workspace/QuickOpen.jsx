@@ -6,6 +6,7 @@ import { Button, Kbd } from '../components/controls.jsx';
 export function QuickOpen({ files, commands = [], commandMode, close, openFile }) {
   const dialog = useRef(null);
   const input = useRef(null);
+  const previousFocus = useRef(null);
   const results = useId();
   const title = useId();
   const [query, setQuery] = useState('');
@@ -19,6 +20,7 @@ export function QuickOpen({ files, commands = [], commandMode, close, openFile }
   const activeId = active && `${results}-${active.id}`;
 
   useEffect(() => {
+    previousFocus.current = document.activeElement;
     const modal = dialog.current;
     if (!modal.open) modal.showModal();
     input.current.focus();
@@ -34,6 +36,9 @@ export function QuickOpen({ files, commands = [], commandMode, close, openFile }
     close();
     if (item?.action) item.action();
     else if (item) openFile(item.id);
+    else if (previousFocus.current instanceof HTMLElement && previousFocus.current.isConnected && !previousFocus.current.disabled) {
+      previousFocus.current.focus();
+    }
   }
 
   function handleKey(event) {

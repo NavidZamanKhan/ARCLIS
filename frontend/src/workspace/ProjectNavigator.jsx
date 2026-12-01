@@ -151,10 +151,11 @@ export const ProjectNavigator = memo(function ProjectNavigator({
           const Disclosure = expanded ? ChevronDown : ChevronRight;
           return (
             <li key={item.id}>
-              <div className="navigator-row" onContextMenu={(event) => {
-                event.preventDefault();
-                openMenu(event, item, rows.current.get(item.path));
-              }}>
+              <div className="navigator-row" data-current={item.id === activeFile?.id ? 'true' : undefined}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  openMenu(event, item, rows.current.get(item.path));
+                }}>
                 <button
                   ref={(element) => {
                     if (element) rows.current.set(item.path, element);
@@ -177,8 +178,8 @@ export const ProjectNavigator = memo(function ProjectNavigator({
                   {nested ? <><Disclosure size={12} aria-hidden="true" /><Folder size={15} aria-hidden="true" /></>
                     : <FileCode size={15} aria-hidden="true" />}
                   <span>{basename(item.path)}</span>
-                  {!nested && <span className="file-kind">{languages[fileMode(item.path)]}</span>}
                 </button>
+                {!nested && <span className="file-kind" aria-hidden="true">{languages[fileMode(item.path)]}</span>}
                 <button
                   type="button" className="navigator-more" aria-haspopup="menu"
                   aria-label={'Actions for ' + item.path} aria-expanded={menu?.item?.id === item.id}

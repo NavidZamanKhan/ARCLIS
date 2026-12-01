@@ -571,6 +571,13 @@
   font-weight: 550;
 }
 
+.quick-source-meta > span:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .quick-source-meta svg {
   flex: none;
   color: var(--accent);
@@ -1259,8 +1266,9 @@
 
 .file-kind {
   flex: none;
-  margin-inline-start: auto;
-  font-size: 0.8125rem;
+  padding-inline: var(--space-1);
+  color: var(--text-muted);
+  font-size: 0.75rem;
 }
 
 .navigator-selector button:focus-visible,
@@ -1650,11 +1658,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.layout-options:not([hidden]), .project-menu, .layout-dialog[open]),
+  .layout-options:not([hidden]),
+  .project-menu,
+  .project-menu[data-side="top"],
+  .project-menu:not([data-side="top"]),
+  .layout-dialog[open],
+  .layout-dialog[open]:not(.quick-open),
   .workspace-lab,
   .execution-status:not([data-state="idle"]) .execution-status-content,
   :is(.workspace-navigator, .workspace-inspector, .workspace-debug):not([hidden]) > .workspace-bar > h2 {
-    animation: none;
+    animation: none !important;
   }
 
   .editor-tab,
@@ -1663,7 +1676,7 @@
   .navigator-more,
   .workspace-splitter,
   .workspace-splitter::after {
-    transition: none;
+    transition: none !important;
   }
 }
 

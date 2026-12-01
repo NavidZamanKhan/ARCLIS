@@ -661,10 +661,17 @@ function ExampleDialog({ close, insert, trigger }) {
 
 function SettingsDialog({ close, ...editorPreferences }) {
   const dialog = useRef(null);
-  useEffect(() => { if (!dialog.current.open) dialog.current.showModal(); }, []);
+  const previousFocus = useRef(null);
+  useEffect(() => {
+    previousFocus.current = document.activeElement;
+    if (!dialog.current.open) dialog.current.showModal();
+  }, []);
   function dismiss() {
     dialog.current.close();
     close();
+    if (previousFocus.current instanceof HTMLElement && previousFocus.current.isConnected && !previousFocus.current.disabled) {
+      previousFocus.current.focus();
+    }
   }
   return (
     <dialog ref={dialog} className="layout-dialog settings-dialog" aria-labelledby="editor-settings-title"

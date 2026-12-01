@@ -277,17 +277,9 @@
 
 .compiler-lab .lab-filters select {
   max-width: 100%;
-  min-height: 2.125rem;
-  padding-inline: var(--space-2);
-  border: 1px solid var(--border-control);
-  border-radius: var(--control-radius);
-  background: var(--surface-console);
-  color: var(--text-primary);
-  font-size: 0.8125rem;
 }
 
 .compiler-lab .lab-search:focus-within,
-.compiler-lab .lab-filters select:focus-visible,
 .compiler-lab .lab-scope-guide summary:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
