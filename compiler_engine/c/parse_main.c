@@ -1,5 +1,6 @@
 #include "cli_io.h"
 #include "ir.h"
+#include "opt.h"
 #include "semantic.h"
 #include "syntax.h"
 
@@ -28,18 +29,20 @@ static void write_semantic_diagnostic(const SemanticDiagnostic *diagnostic, void
     write_diagnostic("semantic", diagnostic->code, diagnostic->message, diagnostic->range, user);
 }
 
-static int write_semantic_analysis(SyntaxStatus syntax_status, const AstTree *tree, bool with_ir)
+static int write_semantic_analysis(SyntaxStatus syntax_status, const AstTree *tree, bool with_ir, bool with_opt)
 {
     size_t count = 0;
     const char *valid = "null";
     int exit_code = syntax_status;
     IrProgram *ir = NULL;
+    SymbolTable table = {0};
+    bool has_table = false;
     if (syntax_status == SYNTAX_VALID) {
-        SymbolTable table;
         const SemanticStatus status = semantic_analyze(tree, &table, write_semantic_diagnostic, &count);
         if (status == SEMANTIC_FAILURE) {
             fputs("arclis-parse: could not allocate the symbol table\n", stderr);
         } else {
+            has_table = true;
             valid = status == SEMANTIC_VALID ? "true" : "false";
             symbol_table_write_json(stdout, &table);
             putchar('\n');
@@ -52,16 +55,33 @@ static int write_semantic_analysis(SyntaxStatus syntax_status, const AstTree *tr
                 exit_code = SYNTAX_FAILURE;
             }
         }
-        symbol_table_destroy(&table);
     }
     printf("{\"kind\":\"semantic-result\",\"valid\":%s,\"diagnostics\":%zu}\n", valid, count);
+    OptResult *opt = NULL;
     if (with_ir) {
         if (ir != NULL) {
             ir_write_json(stdout, ir);
             putchar('\n');
-            ir_destroy(ir);
         }
-        printf("{\"kind\":\"ir-result\",\"generated\":%s}\n", exit_code == SYNTAX_VALID ? "true" : "false");
+        printf("{\"kind\":\"ir-result\",\"generated\":%s}\n", (ir != NULL && exit_code == SYNTAX_VALID) ? "true" : "false");
+    }
+    if (with_opt) {
+        if (ir != NULL && exit_code == SYNTAX_VALID) {
+            opt = opt_optimize(ir, &table);
+            if (opt == NULL) {
+                fputs("arclis-parse: could not optimize intermediate code\n", stderr);
+                exit_code = SYNTAX_FAILURE;
+            } else {
+                opt_write_json(stdout, opt);
+                putchar('\n');
+            }
+        }
+        printf("{\"kind\":\"optimization-result\",\"generated\":%s}\n", (opt != NULL && exit_code == SYNTAX_VALID) ? "true" : "false");
+    }
+    opt_result_free(opt);
+    ir_destroy(ir);
+    if (has_table) {
+        symbol_table_destroy(&table);
     }
     return exit_code;
 }
@@ -70,12 +90,13 @@ int main(int argc, char **argv)
 {
     const char *tool = "arclis-parse";
     const bool full_analysis = argc > 1 && strcmp(argv[1], "--analysis") == 0;
+    const bool with_opt = full_analysis || (argc > 1 && strcmp(argv[1], "--opt") == 0);
     const bool with_ast = full_analysis || (argc > 1 && strcmp(argv[1], "--ast") == 0);
-    const bool with_ir = full_analysis || (argc > 1 && strcmp(argv[1], "--ir") == 0);
+    const bool with_ir = with_opt || (argc > 1 && strcmp(argv[1], "--ir") == 0);
     const bool with_semantics = with_ir || (argc > 1 && strcmp(argv[1], "--semantic") == 0);
     const bool has_mode = with_ast || with_semantics;
     if (argc > 2 + has_mode) {
-        fputs("Usage: arclis-parse [--ast | --semantic | --ir | --analysis] [source-file|-]\n", stderr);
+        fputs("Usage: arclis-parse [--ast | --semantic | --ir | --opt | --analysis] [source-file|-]\n", stderr);
         return SYNTAX_FAILURE;
     }
     FILE *source = cli_open_source(argc - has_mode, argv + has_mode, tool);
@@ -98,7 +119,7 @@ int main(int argc, char **argv)
     }
     printf("{\"kind\":\"syntax-result\",\"valid\":%s,\"diagnostics\":%zu}\n",
            status == SYNTAX_VALID ? "true" : "false", count);
-    const int exit_code = with_semantics ? write_semantic_analysis(status, tree, with_ir) : (int)status;
+    const int exit_code = with_semantics ? write_semantic_analysis(status, tree, with_ir, with_opt) : (int)status;
     ast_destroy(tree);
     return cli_finish(source, exit_code, tool);
 }
