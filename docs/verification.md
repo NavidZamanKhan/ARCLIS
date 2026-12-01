@@ -79,3 +79,67 @@ Analyze controls passed on a separate loopback Compose instance.
   deploy check reports the two localhost HSTS warnings for subdomain scope
   and preload. Public execution is disabled pending a dedicated worker
   environment and stronger isolation review.
+
+## N01-A Native Experience baseline
+
+The N01-A checkpoint established functional, visual, and 5-sample CDP
+performance baselines on `main` starting from commit `f65345f` with zero
+production application modifications.
+
+### Environment and parity
+
+- Host: Ubuntu 24.04.5 LTS under WSL 2 (`Linux 6.6.87.2-microsoft-standard-WSL2`),
+  Node `v24.22.3`, npm `11.19.1`, Python `3.12.3`, GCC `13.3.0`, Flex `2.6.4`,
+  Bison `3.8.2`, rootless Docker `29.10.1` (`systemd / cgroup v2`), Chromium
+  `159.0.8154.6` (`devicePixelRatio = 1`).
+- Running loopback services verified for exact source parity (`diff -rq` = 0):
+  Uvicorn on `127.0.0.1:8000` (from repo root) and production `vite preview`
+  on `127.0.0.1:5173`.
+- All five toolchain images present (`arclis-toolchain-{c-cpp,java,python}:s06`,
+  `arclis-toolchain-c-analyzer:s18`, `arclis-toolchain-python-analyzer:s19`).
+
+### Regression suites
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| Educational C17 engine | `make -C compiler_engine/c all test CFLAGS='-std=c17 -Wall -Wextra -Wpedantic -Werror -O2'` | 57/57 PASS (55 fixtures + 2 C API tests, 4.07 s) |
+| Django + rootless Docker | `(cd backend && ARCLIS_TEST_WORKER=1 python manage.py test)` | 91/91 PASS (54.11 s runner / 57.94 s wall, 0 leftover containers) |
+| Frontend Vitest (green) | `(cd frontend && npm test)` | 42/42 PASS across 8 files (4.63–6.12 s) |
+| Frontend production build | `(cd frontend && npm run build)` | PASS (3.17 s; main chunk `3,698.43 kB` / `964.23 kB` gzip) |
+| Frontend Playwright E2E (green) | `(cd frontend && npm run test:e2e)` | 36/36 PASS (31 existing + 5 new contract tests in `e2e/baseline-contracts.e2e.js`, 0 leftover containers) |
+| Separated known-defect Vitest | `(cd frontend && npx vitest run --config vitest.known-defects.config.js)` | 4/4 expected failures (`ISS-002`, `ISS-005`, `ISS-008`, `ISS-012`) |
+| Separated known-defect Playwright | `(cd frontend && npx playwright test -c playwright.known-defects.config.js)` | 8/8 expected failures (`ISS-001`, `ISS-002`, `ISS-004`, `ISS-007`, `ISS-008`, `ISS-012`, `ISS-014`, `ISS-015`) |
+
+Known-defect tests stay isolated from the mandatory green suites and use
+unweakened assertions; each test must be promoted into `src/**/*.test.jsx` or
+`e2e/*.e2e.js` when its assigned checkpoint resolves the defect.
+
+### Reproducible baseline harness
+
+Run `frontend/e2e/capture-baselines.mjs` against a running production preview
+and loopback backend to regenerate 36 multi-viewport Graphite/Silver
+screenshots (`1920x1080`, `1440x900`, `1366x768`, `1024x768`, `500x900`) and
+5-sample performance metrics outside the Git working tree:
+
+```bash
+node frontend/e2e/capture-baselines.mjs --out /tmp/arclis-n01a-baselines --samples 5
+```
+
+Visual baselines are stored outside Git and are never automatically
+overwritten on failure.
+
+### Performance baseline summary (5 samples, production build)
+
+| Benchmark | Primary metric | Median | Min – Max | p95 |
+| --- | --- | --- | --- | --- |
+| Startup (cold) | FCP / DCL / Time-to-Editor-Interactive | `308` / `255.6` / `480.19 ms` (`CLS = 0`) | `292–420` / `254.3–347.9` / `475.27–728.55 ms` | `420` / `347.9` / `728.55 ms` |
+| Startup (cold payload) | Initial JS transfer / decoded | `1,061,002 B` / `4,050,849 B` | `961,304–1,061,002 B` / `3,709,536–4,050,849 B` | `1,061,002 B` / `4,050,849 B` |
+| Startup (warm reload) | FCP / DCL / Time-to-Editor-Interactive | `132` / `58.6` / `305.59 ms` (`CLS = 0`) | `84–220` / `36.3–193.2` / `232.47–378.9 ms` | `220` / `193.2` / `378.9 ms` |
+| Editor typing (Quick Run, 12 lines, Inspector hidden) | Outside-Monaco DOM mutations / CDP script / Layouts | `399` (`210` in hidden Inspector) / `125.35 ms` / `60` | `209–475` / `114.55–184.33 ms` / `60–60` | `475` / `184.33 ms` / `60` |
+| Editor typing (Quick Run, 500 lines, Inspector hidden) | Outside-Monaco DOM mutations / CDP script / Layouts | `304` (`160` in hidden Inspector) / `95.41 ms` / `61` | `133–456` / `77.86–153.49 ms` / `61–61` | `456` / `153.49 ms` / `61` |
+| Editor typing (Projects, 12 lines, Inspector visible) | Outside-Monaco DOM mutations / CDP script / Layouts | `247` (`130` in Inspector) / `93.72 ms` / `73` | `57–494` / `71.08–116.36 ms` / `63–86` | `494` / `116.36 ms` / `86` |
+| Editor typing (Projects, 500 lines, Inspector visible) | Outside-Monaco DOM mutations / CDP script / Layouts | `152` (`80` in Inspector) / `82.91 ms` / `69` | `0–437` / `67.68–100.83 ms` / `61–84` | `437` / `100.83 ms` / `84` |
+| Splitter drag (25 pointermoves) | `localStorage('arclis.layout')` writes / p95 frame / Layouts | `25` / `16.8 ms` / `75` | `25–25` / `16.7–16.8 ms` / `75–75` | `25` / `16.8 ms` / `75` |
+| Terminal stream (500 synthetic chunks) | Total / CDP script / Outside-Debug mutations | `139.77 ms` / `48.3 ms` / `108` | `134.03–151.52 ms` / `44.6–50.3 ms` / `108–108` | `151.52 ms` / `50.3 ms` / `108` |
+| Terminal real Docker (200 lines + input) | Time to prompt / total interactive run | `888 ms` / `1,150 ms` | single bounded verification run | — |
+| C Analysis (51 lines, 34 token pages) | Round-trip / 5-view switch + AST expand / stale invalidation | `851.06 ms` / `180.92 ms` / `63.72 ms` | `844.79–864.88` / `166.62–239.81` / `54.33–97.02 ms` | `864.88` / `239.81` / `97.02 ms` |
