@@ -256,6 +256,24 @@
   margin-block-start: var(--space-6);
 }
 
+@property --navigator-size {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 224px;
+}
+
+@property --inspector-size {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 256px;
+}
+
+@property --debug-size {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 192px;
+}
+
 .workspace-layout {
   display: grid;
   flex: 1;
@@ -1063,12 +1081,28 @@
 }
 
 .workspace-splitter:hover,
-.workspace-splitter:focus-visible {
+.workspace-splitter:focus-visible,
+.workspace-splitter[data-dragging="true"] {
   background: var(--surface-selection-inactive);
 }
 
-.workspace-splitter:is(:hover, :focus-visible)::after {
+.workspace-splitter:is(:hover, :focus-visible, [data-dragging="true"])::after {
   opacity: 1;
+}
+
+:root[data-resizing] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:root[data-resizing="col"],
+:root[data-resizing="col"] * {
+  cursor: col-resize !important;
+}
+
+:root[data-resizing="row"],
+:root[data-resizing="row"] * {
+  cursor: row-resize !important;
 }
 
 .workspace-splitter:focus-visible {

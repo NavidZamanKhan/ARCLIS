@@ -36,6 +36,8 @@ const UploadInput = memo(function UploadInput({ inputRef, onChange }) {
 
 export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar, markersByFile = emptyMarkers }) {
   const viewport = useRef(null);
+  const centerPane = useRef(null);
+  const activeDrag = useRef(null);
   const editor = useRef(null);
   const uploadInput = useRef(null);
   const uploadFolder = useRef(null);
@@ -408,19 +410,68 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
     setModeRequest({ mode: 'issues' });
   }, [showPanel]);
   const inspectorFiles = useMemo(() => (quick ? [] : files), [quick, files]);
+  const applyPanelTrack = useCallback((panel, size) => {
+    if (panel === 'debug') {
+      centerPane.current?.style.setProperty('--debug-size', size + 'px');
+    } else {
+      viewport.current?.style.setProperty('--' + panel + '-size', size + 'px');
+    }
+  }, []);
+
+  const handleDragStart = useCallback((panel, size) => {
+    activeDrag.current = { panel, size };
+  }, []);
+
+  const handleDragMove = useCallback((panel, size) => {
+    if (activeDrag.current?.panel === panel) activeDrag.current.size = size;
+    applyPanelTrack(panel, size);
+  }, [applyPanelTrack]);
+
+  const handleDragEnd = useCallback((panel, finalSize, changed) => {
+    applyPanelTrack(panel, finalSize);
+    if (activeDrag.current?.panel === panel) activeDrag.current = null;
+    if (changed) onResize(panel, finalSize);
+  }, [applyPanelTrack, onResize]);
+
+  const handleResizeNavigator = useCallback((size) => onResize('navigator', size), [onResize]);
+  const handleResizeInspector = useCallback((size) => onResize('inspector', size), [onResize]);
+  const handleResizeDebug = useCallback((size) => onResize('debug', size), [onResize]);
+  const resizeHandlers = useMemo(() => ({
+    navigator: handleResizeNavigator,
+    inspector: handleResizeInspector,
+    debug: handleResizeDebug,
+  }), [handleResizeNavigator, handleResizeInspector, handleResizeDebug]);
+
   const dimensions = Object.fromEntries(Object.entries(panelOptions).map(([panel, options]) => {
     const available = panel === 'debug' ? extent.height * 0.55 : extent.width * 0.31;
     const bounds = { ...options, max: Math.max(options.min, Math.min(options.max, Math.floor(available))) };
-    return [panel, { ...bounds, size: clampSize(layout[panel].size, bounds) }];
+    const isDraggingPanel = activeDrag.current?.panel === panel;
+    const rawSize = isDraggingPanel ? activeDrag.current.size : layout[panel].size;
+    const clamped = clampSize(rawSize, bounds);
+    if (isDraggingPanel) activeDrag.current.size = clamped;
+    return [panel, { ...bounds, size: clamped }];
   }));
-  const tracks = Object.fromEntries(Object.keys(visibleLayout).flatMap((panel) => [
-    ['--' + panel + '-size', visibleLayout[panel].visible ? dimensions[panel].size + 'px' : '0px'],
-    ['--' + panel + '-handle', visibleLayout[panel].visible ? '0.5rem' : '0px'],
-  ]));
+  const layoutTracks = {
+    '--navigator-size': visibleLayout.navigator.visible ? dimensions.navigator.size + 'px' : '0px',
+    '--navigator-handle': visibleLayout.navigator.visible ? '0.5rem' : '0px',
+    '--inspector-size': visibleLayout.inspector.visible ? dimensions.inspector.size + 'px' : '0px',
+    '--inspector-handle': visibleLayout.inspector.visible ? '0.5rem' : '0px',
+  };
+  const centerTracks = {
+    '--debug-size': visibleLayout.debug.visible ? dimensions.debug.size + 'px' : '0px',
+    '--debug-handle': visibleLayout.debug.visible ? '0.5rem' : '0px',
+  };
 
   function splitter(panel) {
     return visibleLayout[panel].visible && (
-      <Splitter panel={panel} {...dimensions[panel]} onResize={(size) => onResize(panel, size)} />
+      <Splitter
+        panel={panel}
+        {...dimensions[panel]}
+        onResize={resizeHandlers[panel]}
+        onDragStart={handleDragStart}
+        onDragMove={handleDragMove}
+        onDragEnd={handleDragEnd}
+      />
     );
   }
 
@@ -454,7 +505,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
           <p role="status">Opening workspace…</p>
         </main>
       ) : (
-        <main className="workspace-layout" aria-label="Workspace" ref={viewport} hidden={hidden} style={tracks}>
+        <main className="workspace-layout" aria-label="Workspace" ref={viewport} hidden={hidden} style={layoutTracks}>
           {!quick && <ProjectNavigator
             project={project} activeFile={activeFile} openFile={selectFile} visible={layout.navigator.visible}
             choose={choose} reveal={reveal} feedback={feedback}
@@ -462,7 +513,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, toolbar,
             goToLocation={goToLocation} modeRequest={modeRequest}
           />}
           {splitter('navigator')}
-          <div className="workspace-center">
+          <div className="workspace-center" ref={centerPane} style={centerTracks}>
             <SourceEditor
               ref={editor} files={files} activeFile={activeFile} tabs={project.tabs} modified={modified} quick={quick}
               openFile={selectFile} closeTab={handleCloseTab}
