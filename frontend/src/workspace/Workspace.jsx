@@ -656,9 +656,15 @@ function SettingsDialog({ close, ...editorPreferences }) {
   return (
     <dialog ref={dialog} className="layout-dialog settings-dialog" aria-labelledby="editor-settings-title"
       onCancel={(event) => { event.preventDefault(); dismiss(); }}>
-      <h2 id="editor-settings-title">Editor preferences</h2>
-      <EditorPreferences {...editorPreferences} />
-      <div className="layout-dialog-actions"><Button onClick={dismiss}>Done</Button></div>
+      <header className="settings-dialog-header">
+        <h2 id="editor-settings-title">Editor preferences</h2>
+        <p className="settings-dialog-subtitle">Saved locally in your browser for both Quick Run and Projects.</p>
+      </header>
+      <EditorPreferences grouped {...editorPreferences} />
+      <div className="layout-dialog-actions settings-dialog-actions">
+        <Button variant="ghost" onClick={editorPreferences.resetPreferences}>Reset editor preferences</Button>
+        <Button variant="primary" onClick={dismiss}>Done</Button>
+      </div>
     </dialog>
   );
 }

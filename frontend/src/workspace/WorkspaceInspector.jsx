@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
+import { CompactSelect, SettingsGroup, SettingsRow, Switch } from '../components/controls.jsx';
 import { fontSizes, tabSizes } from './editorPreferences.js';
 import { basename, executionTarget, extension, fileMode, languages } from './projectFiles.js';
 
@@ -139,12 +140,12 @@ export const WorkspaceInspector = memo(function WorkspaceInspector({
               </>
             ) : <BuildDetails target={target} execution={execution} issueCount={issueCount} showIssues={showIssues} />}
             {files.filter(executionTarget).length > 1 && <div className="editor-preferences target-control">
-              <label>
-                Execution target
-                <select value={targetId ?? ''} onChange={(event) => selectTarget(Number(event.target.value) || null)}>
+              <label className="kit-field-stack">
+                <span>Execution target</span>
+                <CompactSelect value={targetId ?? ''} onChange={(event) => selectTarget(Number(event.target.value) || null)}>
                   <option value="" disabled>Choose entry file</option>
                   {files.filter(executionTarget).map((target) => <option key={target.id} value={target.id}>{target.path}</option>)}
-                </select>
+                </CompactSelect>
               </label>
             </div>}
           </>
@@ -159,39 +160,56 @@ export const WorkspaceInspector = memo(function WorkspaceInspector({
   );
 });
 
-export function EditorPreferences({ preferences, setPreference, resetPreferences }) {
+export function EditorPreferences({ preferences, setPreference, resetPreferences, grouped = false }) {
   return (
-    <div className="editor-preferences">
-              <label>
-                <input
-                  type="checkbox" checked={preferences.lineNumbers}
-                  onChange={(event) => setPreference('lineNumbers', event.target.checked)}
-                />
-                Line numbers
-              </label>
-              <label>
-                Indentation
-                <select value={preferences.tabSize} onChange={(event) => setPreference('tabSize', Number(event.target.value))}>
-                  {tabSizes.map((size) => <option key={size} value={size}>{size} spaces</option>)}
-                </select>
-              </label>
-              <label>
-                Font size
-                <select value={preferences.fontSize} onChange={(event) => setPreference('fontSize', Number(event.target.value))}>
-                  {fontSizes.map((size) => <option key={size} value={size}>{size} px</option>)}
-                </select>
-              </label>
-              <label>
-                <input type="checkbox" checked={preferences.wordWrap}
-                  onChange={(event) => setPreference('wordWrap', event.target.checked)} />
-                Word wrap
-              </label>
-              <label>
-                <input type="checkbox" checked={preferences.minimap}
-                  onChange={(event) => setPreference('minimap', event.target.checked)} />
-                Minimap
-              </label>
-              <button type="button" className="inspector-issues-link" onClick={resetPreferences}>Reset editor preferences</button>
+    <div className={grouped ? 'kit-settings-groups' : 'editor-preferences'}>
+      <SettingsGroup title={grouped ? 'Display' : undefined}>
+        <SettingsRow inline={!grouped}>
+          <Switch
+            label="Line numbers"
+            description={grouped ? 'Show line numbers in the source gutter.' : undefined}
+            checked={preferences.lineNumbers}
+            onChange={(checked) => setPreference('lineNumbers', checked)}
+          />
+        </SettingsRow>
+        <SettingsRow inline={!grouped}>
+          <Switch
+            label="Word wrap"
+            description={grouped ? 'Wrap long lines to fit the editor viewport.' : undefined}
+            checked={preferences.wordWrap}
+            onChange={(checked) => setPreference('wordWrap', checked)}
+          />
+        </SettingsRow>
+        <SettingsRow inline={!grouped}>
+          <Switch
+            label="Minimap"
+            description={grouped ? 'Display a condensed source overview on the right.' : undefined}
+            checked={preferences.minimap}
+            onChange={(checked) => setPreference('minimap', checked)}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title={grouped ? 'Typography & Formatting' : undefined}>
+        <SettingsRow inline={!grouped}>
+          <label>
+            <span>Indentation</span>
+            <CompactSelect value={preferences.tabSize} onChange={(event) => setPreference('tabSize', Number(event.target.value))}>
+              {tabSizes.map((size) => <option key={size} value={size}>{size} spaces</option>)}
+            </CompactSelect>
+          </label>
+        </SettingsRow>
+        <SettingsRow inline={!grouped}>
+          <label>
+            <span>Font size</span>
+            <CompactSelect value={preferences.fontSize} onChange={(event) => setPreference('fontSize', Number(event.target.value))}>
+              {fontSizes.map((size) => <option key={size} value={size}>{size} px</option>)}
+            </CompactSelect>
+          </label>
+        </SettingsRow>
+      </SettingsGroup>
+      {!grouped && (
+        <button type="button" className="inspector-issues-link" onClick={resetPreferences}>Reset editor preferences</button>
+      )}
     </div>
   );
 }

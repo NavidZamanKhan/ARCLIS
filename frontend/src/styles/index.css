@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./kit.css";
 @import "./workspace.css";
 
 @theme inline {
@@ -69,10 +70,6 @@
   font-size: 0.75rem;
   font-weight: 550;
   transition: background-color var(--motion-feedback), color var(--motion-feedback);
-}
-
-.theme-option:hover {
-  background: var(--surface-hover);
 }
 
 .theme-selector input:checked + .theme-option {
@@ -248,12 +245,16 @@
   font-weight: 600;
   cursor: pointer;
   transition: background-color var(--motion-feedback), border-color var(--motion-feedback),
-    color var(--motion-feedback), box-shadow var(--motion-feedback);
+    color var(--motion-feedback), transform 120ms var(--ease-out);
 }
 
 .ui-button:active:not(:disabled) {
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 24%);
   transition-duration: 0ms;
+}
+
+.ui-button--primary:active:not(:disabled),
+.ui-button--danger:active:not(:disabled) {
+  transform: scale(0.975);
 }
 
 .ui-button--primary {
@@ -262,17 +263,8 @@
   color: var(--accent-ink);
 }
 
-.ui-button--primary:hover:not(:disabled) {
-  border-color: var(--accent-hover);
-  background: var(--accent-hover);
-}
-
 .ui-button--secondary {
   background: var(--surface-console);
-}
-
-.ui-button--secondary:hover:not(:disabled) {
-  background: var(--surface-hover);
 }
 
 .ui-button:disabled {
@@ -286,12 +278,31 @@
   outline-offset: 2px;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .theme-option:hover {
+    background: var(--surface-hover);
+  }
+
+  .ui-button--primary:hover:not(:disabled) {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+  }
+
+  .ui-button--secondary:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-button,
   .theme-option {
     transition: none;
   }
 
+  .ui-button--primary:active:not(:disabled),
+  .ui-button--danger:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .preview-actions {

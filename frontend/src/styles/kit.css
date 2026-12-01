@@ -1,0 +1,370 @@
+/* ARCLIS Kit — Reusable native-precision component primitives */
+
+.kit-switch {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  user-select: none;
+}
+
+.kit-switch-text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.kit-switch-label {
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.kit-switch-desc {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.kit-switch-control {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.kit-switch-control input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.kit-switch-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  inline-size: 2.125rem;
+  block-size: 1.25rem;
+  padding: 0.125rem;
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  background: var(--surface-inset);
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+.kit-switch-thumb {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+
+.kit-switch-control input:checked + .kit-switch-track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.kit-switch-control input:checked + .kit-switch-track .kit-switch-thumb {
+  transform: translateX(0.875rem);
+  background: var(--accent-ink);
+}
+
+.kit-switch-control input:focus-visible + .kit-switch-track {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.kit-switch-control input:disabled + .kit-switch-track {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.kit-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.kit-select {
+  width: 100%;
+  min-height: var(--control-height);
+  padding-inline: 0.625rem 1.75rem;
+  appearance: none;
+  border: 1px solid var(--border-control);
+  border-radius: var(--control-radius);
+  background: var(--surface-workspace);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 520;
+  cursor: pointer;
+  transition: border-color var(--motion-feedback), background-color var(--motion-feedback);
+}
+
+.kit-select--compact {
+  min-height: 1.875rem;
+  font-size: 0.75rem;
+}
+
+.kit-select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.kit-select-chevron {
+  position: absolute;
+  inset-inline-end: 0.5rem;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.kit-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--control-radius);
+  background: var(--surface-inset);
+}
+
+.kit-segmented-option {
+  display: inline-flex;
+  min-height: 1.625rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding-inline: 0.625rem;
+  border-radius: calc(var(--control-radius) - 0.125rem);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-feedback), color var(--motion-feedback);
+}
+
+.kit-segmented-option[aria-pressed="true"] {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--surface-highlight), 0 1px 2px rgb(0 0 0 / 16%);
+}
+
+.kit-segmented-option:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.kit-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.25rem;
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.3125rem;
+  background: var(--surface-inset);
+  color: var(--text-secondary);
+  font: 0.6875rem var(--code-font);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.kit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  min-height: 1.375rem;
+  padding: 0 0.4375rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.375rem;
+  background: var(--surface-inset);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+
+.kit-badge--accent {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text-primary);
+}
+
+.kit-badge--success {
+  border-color: color-mix(in srgb, var(--signal-success) 38%, transparent);
+  background: color-mix(in srgb, var(--signal-success) 10%, transparent);
+  color: var(--signal-success);
+}
+
+.kit-badge--warning {
+  border-color: color-mix(in srgb, var(--signal-warning) 38%, transparent);
+  background: color-mix(in srgb, var(--signal-warning) 10%, transparent);
+  color: var(--signal-warning);
+}
+
+.kit-badge--error {
+  border-color: color-mix(in srgb, var(--signal-error) 38%, transparent);
+  background: color-mix(in srgb, var(--signal-error) 10%, transparent);
+  color: var(--signal-error);
+}
+
+.kit-settings-groups {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.kit-settings-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.kit-settings-group-title {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.kit-settings-list {
+  display: grid;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--control-radius);
+  background: var(--surface-console);
+}
+
+.kit-settings-row {
+  display: flex;
+  min-height: 2.625rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0.375rem 0.625rem;
+}
+
+.kit-settings-row + .kit-settings-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.kit-settings-row--inline {
+  min-height: 2.375rem;
+}
+
+.kit-settings-row label {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.kit-settings-row .kit-select-wrap {
+  min-width: 7rem;
+}
+
+.kit-field-stack {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  color: var(--text-secondary);
+}
+
+.ui-button--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.ui-button--danger {
+  border-color: color-mix(in srgb, var(--signal-error) 70%, transparent);
+  background: color-mix(in srgb, var(--signal-error) 12%, transparent);
+  color: var(--signal-error);
+}
+
+/* ARCLIS Kit Laboratory */
+.kit-lab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--space-4);
+  margin-block-start: var(--space-6);
+}
+
+.kit-card {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--surface-radius);
+  background: var(--surface-inspector);
+}
+
+.kit-card h2 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.kit-demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.kit-type-stack {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.kit-type-stack code {
+  font-family: var(--code-font);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kit-select:hover:not(:disabled) {
+    border-color: var(--text-muted);
+  }
+
+  .kit-segmented-option:not([aria-pressed="true"]):hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+  }
+
+  .ui-button--ghost:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+  }
+
+  .ui-button--danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--signal-error) 20%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kit-switch-track,
+  .kit-switch-thumb,
+  .kit-select,
+  .kit-segmented-option {
+    transition: none;
+  }
+}
