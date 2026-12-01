@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useRef } from 'react';
+import { memo, useEffect, useId, useImperativeHandle, useRef } from 'react';
 import { ChevronRight, FileCode, FolderOpen, ListOrdered, Replace, Search, X } from 'lucide-react';
 
 import { createSourceEditor } from './monaco.js';
@@ -10,9 +10,10 @@ const actions = [
   ['Go to line', 'editor.action.gotoLine', ListOrdered],
 ];
 
-export function SourceEditor({
+export const SourceEditor = memo(function SourceEditor({
   ref, files, activeFile, tabs, modified, openFile, closeTab, revealFolder, theme,
-  preferences, hidden, markersByFile, onLineCount, onFileEdited, location, showQuickOpen, createFile, focusRequest, quick,
+  preferences, hidden, markersByFile, onLineCount, onFileEdited, onBeforeDispose,
+  location, showQuickOpen, createFile, focusRequest, quick,
 }) {
   const host = useRef(null);
   const selectedTab = useRef(null);
@@ -20,17 +21,28 @@ export function SourceEditor({
   const jumpFiles = useRef(null);
   const session = useRef(null);
   const scope = useId();
+  const workspaceKey = quick ? 'quick' : 'projects';
+  const callbacks = useRef({ onLineCount, onFileEdited, onBeforeDispose });
+  callbacks.current = { onLineCount, onFileEdited, onBeforeDispose };
 
   useEffect(() => {
-    const sourceEditor = createSourceEditor(host.current, scope, onLineCount, onFileEdited);
+    const sourceEditor = createSourceEditor(
+      host.current,
+      scope,
+      (count) => callbacks.current.onLineCount?.(count),
+      (id, dirty, content) => callbacks.current.onFileEdited?.(id, dirty, content),
+    );
     session.current = sourceEditor;
     return () => {
+      callbacks.current.onBeforeDispose?.(sourceEditor);
       sourceEditor.dispose();
       session.current = null;
     };
-  }, [scope, onLineCount, onFileEdited]);
+  }, [scope]);
 
-  useEffect(() => { session.current.syncFiles(files, activeFile, markersByFile); }, [files, activeFile, markersByFile]);
+  useEffect(() => {
+    session.current.syncFiles(files, activeFile, markersByFile, workspaceKey);
+  }, [files, activeFile, markersByFile, workspaceKey]);
   useEffect(() => { session.current.setTheme(theme); }, [theme]);
   useEffect(() => { session.current.setPreferences(preferences); }, [preferences]);
   useEffect(() => { if (!hidden && activeFile) session.current.layout(); }, [hidden, activeFile]);
@@ -46,9 +58,11 @@ export function SourceEditor({
   }, [tabs, activeFile, hidden]);
 
   useImperativeHandle(ref, () => ({
-    readSource: (id) => session.current?.readSource(id),
+    readSource: (id, key = workspaceKey) => session.current?.readSource(id, key),
     replaceSource: (content) => session.current?.replaceSource(content),
-  }), []);
+    snapshotWorkspace: (key) => session.current?.snapshotWorkspace?.(key),
+    modelKeys: () => session.current?.modelKeys?.() ?? [],
+  }), [workspaceKey]);
 
   const path = activeFile?.path.split('/') ?? [];
   return (
@@ -130,4 +144,4 @@ export function SourceEditor({
       </div>
     </section>
   );
-}
+});
