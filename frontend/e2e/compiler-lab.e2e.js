@@ -9,12 +9,12 @@ async function replaceSource(page, source) {
   await page.keyboard.press('Control+v');
 }
 
-test('opens the Compiler Lab only on demand and filters real C results', async ({ page }) => {
+test('opens the Compiler Lab only on demand and filters real C results across all six phases', async ({ page }) => {
   await page.goto('/');
   const analyze = page.getByRole('button', { name: 'Analyze', exact: true });
   const lab = page.getByRole('region', { name: 'C analysis' });
   await expect(lab).toHaveCount(0);
-  await replaceSource(page, 'int twice(int n) { return n * 2; }\nint main(void) { return twice(5); }\n');
+  await replaceSource(page, 'int twice(int n) { return n * 2; }\nint main(void) { int k = 2 + 3; if (0) { return 99; } return twice(k); }\n');
   await analyze.click();
   await expect(lab.getByRole('status')).toHaveText('Analysis complete');
 
@@ -27,7 +27,7 @@ test('opens the Compiler Lab only on demand and filters real C results', async (
 
   await lab.getByRole('button', { name: 'AST', exact: true }).click();
   await lab.getByRole('searchbox', { name: 'Search syntax tree' }).fill('ReturnStatement');
-  await expect(lab.getByRole('button', { name: /ReturnStatement/ })).toHaveCount(2);
+  await expect(lab.getByRole('button', { name: /ReturnStatement/ })).toHaveCount(3);
 
   await lab.getByRole('button', { name: 'Symbols', exact: true }).click();
   await expect(lab.getByRole('table', { name: /^Symbols/ }).getByText('twice(int)', { exact: true })).toBeVisible();
@@ -37,6 +37,16 @@ test('opens the Compiler Lab only on demand and filters real C results', async (
   await lab.getByRole('combobox', { name: 'Operation' }).selectOption('call');
   await expect(lab.getByRole('table', { name: /^Instructions/ }).getByRole('row')).toHaveCount(2);
   await expect(lab.getByText(/call twice#/)).toBeVisible();
+
+  await lab.getByRole('button', { name: 'Optimization', exact: true }).click();
+  await expect(lab.getByText('Original IR (Phase 04)')).toBeVisible();
+  await expect(lab.getByText('Optimized IR (Phase 05)')).toBeVisible();
+  await expect(lab.getByLabel('Applied optimization passes').getByText('Constant folding')).toBeVisible();
+
+  await lab.getByRole('button', { name: 'Target Code', exact: true }).click();
+  await expect(lab.getByText('x86_64-linux-gnu')).toBeVisible();
+  await expect(lab.getByText('System V AMD64')).toBeVisible();
+  await expect(lab.getByLabel('Generated x86-64 assembly')).toContainText('call twice');
 
   await lab.getByRole('button', { name: 'Close Compiler Lab' }).click();
   await expect(lab).toHaveCount(0);

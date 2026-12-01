@@ -26,6 +26,61 @@ function makeReport(tokenCount, diagnostics = []) {
     })),
     diagnostics,
     ir: null,
+    optimization: null,
+    codegen: null,
+  };
+}
+
+function makeSixPhaseReport() {
+  const base = makeReport(4);
+  return {
+    ...base,
+    ir: {
+      initializers: [],
+      instructions: [
+        { op: 'function', symbol: { kind: 'symbol', id: 1 }, range: range(1, 1, 5) },
+        { op: 'binary', operator: '+', result: { kind: 'temp', id: 1 }, left: { kind: 'literal', text: '2' }, right: { kind: 'literal', text: '3' }, range: range(1, 10, 5) },
+        { op: 'return', value: { kind: 'temp', id: 1 }, range: range(1, 1, 5) },
+        { op: 'end-function', symbol: { kind: 'symbol', id: 1 }, range: range(1, 1, 5) },
+      ],
+    },
+    optimization: {
+      ir: {
+        initializers: [],
+        instructions: [
+          { op: 'function', symbol: { kind: 'symbol', id: 1 }, range: range(1, 1, 5) },
+          { op: 'return', value: { kind: 'literal', text: '5' }, range: range(1, 1, 5) },
+          { op: 'end-function', symbol: { kind: 'symbol', id: 1 }, range: range(1, 1, 5) },
+        ],
+      },
+      applied: ['constant-folding', 'dead-code-elimination'],
+      transformations: [
+        {
+          pass: 'constant-folding',
+          section: 'instructions',
+          before: 't1 = 2 + 3',
+          after: 't1 = 5',
+          reason: 'Evaluated compile-time constant binary expression.',
+          range: range(1, 10, 5),
+        },
+      ],
+      stats: {
+        originalInitializers: 0,
+        optimizedInitializers: 0,
+        originalInstructions: 4,
+        optimizedInstructions: 3,
+        removed: 1,
+      },
+    },
+    codegen: {
+      architecture: 'x86_64-linux-gnu',
+      syntax: 'att',
+      callingConvention: 'System V AMD64',
+      supported: true,
+      limitations: ['Targets Linux x86-64 (System V AMD64 ABI) using GNU Assembler AT&T syntax.'],
+      assembly: '    .text\n    .globl main\nmain:\n    movl $5, %eax\n    ret\n',
+      lineCount: 5,
+    },
   };
 }
 
@@ -124,4 +179,60 @@ it('toggles Expand/Split, expands or collapses AST branches, and exposes Re-anal
   expect(panel.getByRole('button', { name: /Block/ })).toBeDefined();
   await user.click(panel.getByRole('button', { name: 'Collapse all', exact: true }));
   expect(panel.queryByRole('button', { name: /Block/ })).toBeNull();
+});
+
+it('displays Phase 05 Optimization comparison and Phase 06 x86-64 Target Code with copy actions', async () => {
+  const user = userEvent.setup();
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+  render(lab(makeSixPhaseReport()));
+  const panel = within(screen.getByRole('region', { name: 'C analysis' }));
+
+  await user.click(panel.getByRole('button', { name: 'Optimization', exact: true }));
+  expect(panel.getAllByText('Constant folding').length).toBeGreaterThanOrEqual(1);
+  expect(panel.getByText('-1 (25%)')).toBeDefined();
+  expect(panel.getByText('Evaluated compile-time constant binary expression.')).toBeDefined();
+  await user.click(panel.getByRole('button', { name: 'Copy optimized IR', exact: true }));
+  expect(writeText).toHaveBeenCalledWith(expect.stringContaining('return 5'));
+
+  await user.click(panel.getByRole('button', { name: 'Target Code', exact: true }));
+  expect(panel.getByText('x86_64-linux-gnu')).toBeDefined();
+  expect(panel.getByText('System V AMD64')).toBeDefined();
+  expect(panel.getByText('movl')).toBeDefined();
+  await user.click(panel.getByRole('button', { name: 'Copy assembly', exact: true }));
+  expect(writeText).toHaveBeenCalledWith(expect.stringContaining('movl $5, %eax'));
+});
+
+it('shows no-op notice when no safe optimization applies and unavailable notice for Python', async () => {
+  const user = userEvent.setup();
+  const noopReport = makeSixPhaseReport();
+  noopReport.optimization = {
+    ir: noopReport.ir,
+    applied: [],
+    transformations: [],
+    stats: {
+      originalInitializers: 0,
+      optimizedInitializers: 0,
+      originalInstructions: 4,
+      optimizedInstructions: 4,
+      removed: 0,
+    },
+  };
+  render(lab(noopReport));
+  const panel = within(screen.getByRole('region', { name: 'C analysis' }));
+  await user.click(panel.getByRole('button', { name: 'Optimization', exact: true }));
+  expect(panel.getByText(/No safe optimizations applied/)).toBeDefined();
+
+  cleanup();
+  render(
+    <AnalysisInspector
+      state={{ status: 'complete', snapshot: { id: -2, path: 'main.py', language: 'python', content: 'x = 1' }, report: makeReport(1) }}
+    />,
+  );
+  const pyPanel = within(screen.getByRole('region', { name: 'Python analysis' }));
+  await user.click(pyPanel.getByRole('button', { name: 'Optimization', exact: true }));
+  expect(pyPanel.getByText('Code optimization is unavailable for Python analysis.')).toBeDefined();
+  await user.click(pyPanel.getByRole('button', { name: 'Target Code', exact: true }));
+  expect(pyPanel.getByText('Target code generation is unavailable for Python analysis.')).toBeDefined();
 });
