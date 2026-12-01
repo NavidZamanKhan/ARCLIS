@@ -50,6 +50,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, appearan
   const [quickDebug, setQuickDebug] = useState(true);
   const [quickInspector, setQuickInspector] = useState(false);
   const [labOpen, setLabOpen] = useState(false);
+  const [labExpanded, setLabExpanded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exampleOpen, setExampleOpen] = useState(false);
   const workspaceKey = quick ? 'quick' : 'projects';
@@ -174,6 +175,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, appearan
     setInspectorMode('file');
     setQuickInspector(false);
     setLabOpen(false);
+    setLabExpanded(false);
     execution.reset();
     analysis.reset();
     setQuick(!quick);
@@ -196,6 +198,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, appearan
 
   function closeLab() {
     setLabOpen(false);
+    setLabExpanded(false);
     if (labTrigger.current instanceof HTMLElement && labTrigger.current.isConnected && !labTrigger.current.disabled) {
       labTrigger.current.focus();
     } else {
@@ -517,6 +520,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, appearan
             setQuickInspector(false);
           }
           setLabOpen(false);
+          setLabExpanded(false);
           toolbar.resetLayout();
         }}
         switchWorkspace={switchWorkspace} language={analysisLanguage} switchLanguage={switchLanguage}
@@ -550,7 +554,7 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, appearan
           />}
           {splitter('navigator')}
           <div className="workspace-center" ref={centerPane} style={centerTracks}>
-            <div className="workspace-editing" data-lab-open={labOpen}>
+            <div className="workspace-editing" data-lab-open={labOpen} data-lab-expanded={labOpen && labExpanded}>
             <SourceEditor
               ref={editor} files={files} activeFile={activeFile} tabs={project.tabs} modified={modified} quick={quick}
               openFile={selectFile} closeTab={handleCloseTab}
@@ -569,7 +573,9 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, appearan
                   }
                 }}>
                 <AnalysisInspector state={analysis.state} stale={staleAnalysis}
-                  navigate={goToAnalysisRange} onClose={closeLab} />
+                  navigate={goToAnalysisRange} onClose={closeLab}
+                  expanded={labExpanded} onToggleExpand={() => setLabExpanded((value) => !value)}
+                  onAnalyze={canAnalyze ? analyzeActiveFile : null} />
               </div>
             )}
             </div>
@@ -601,16 +607,23 @@ export function Workspace({ hidden, layout, onResize, showPanel, theme, appearan
           {quickOpen && (
             <QuickOpen files={quick ? [] : files} commandMode={quickOpen === 'commands'}
               commands={quickOpen === 'commands' ? [
-                { id: 'run', title: 'Run code', action: () => runTarget(), enabled: canRun && target && !execution.active },
-                { id: 'stop', title: 'Stop execution', action: execution.stop, enabled: execution.active },
+                { id: 'run', title: 'Run code', shortcut: 'Ctrl+Enter', action: () => runTarget(), enabled: canRun && target && !execution.active },
+                { id: 'stop', title: 'Stop execution', shortcut: 'Ctrl+Shift+Enter', action: execution.stop, enabled: execution.active },
                 { id: 'analyze', title: 'Analyze current file', keywords: 'Compiler Lab tokens AST', action: analyzeActiveFile, enabled: canAnalyze },
                 { id: 'lab', title: 'Open Compiler Lab', action: openLab, enabled: true },
                 { id: 'prefs', title: 'Editor preferences', keywords: 'settings font indentation', action: () => setSettingsOpen(true), enabled: true },
                 { id: 'console', title: visibleLayout.debug.visible ? 'Hide console' : 'Show console', action: () => quick
                   ? setQuickDebug(!quickDebug) : toolbar.togglePanel('debug'), enabled: true },
+                { id: 'inspector', title: visibleLayout.inspector.visible ? 'Hide Inspector' : 'Show Inspector', action: () => quick
+                  ? setQuickInspector(!quickInspector) : toolbar.togglePanel('inspector'), enabled: true },
+                { id: 'navigator', title: visibleLayout.navigator.visible ? 'Hide Navigator' : 'Show Navigator', action: () => toolbar.togglePanel('navigator'), enabled: !quick },
                 { id: 'mode', title: quick ? 'Switch to Projects' : 'Switch to Quick Run', action: switchWorkspace, enabled: !execution.active },
+                { id: 'theme-graphite', title: 'Theme: Graphite Dark', keywords: 'appearance dark', action: () => toolbar.changeTheme('graphite'), enabled: true },
+                { id: 'theme-silver', title: 'Theme: Silver Light', keywords: 'appearance light', action: () => toolbar.changeTheme('silver'), enabled: true },
+                { id: 'theme-system', title: 'Theme: System', keywords: 'appearance auto', action: () => toolbar.changeTheme('system'), enabled: true },
+                { id: 'kit', title: 'Open ARCLIS Kit', keywords: 'design system preview', action: toolbar.toggleView, enabled: true },
                 { id: 'new', title: 'New source file', action: createNewFile, enabled: !quick },
-                { id: 'find', title: 'Find in project', action: () => showNavigatorMode('search'), enabled: !quick },
+                { id: 'find', title: 'Find in project', shortcut: 'Ctrl+Shift+F', action: () => showNavigatorMode('search'), enabled: !quick },
               ].filter(({ enabled }) => enabled) : []} close={() => setQuickOpen(false)} openFile={(id) => {
               selectFile(id);
               setEditorFocusRequest((request) => request + 1);

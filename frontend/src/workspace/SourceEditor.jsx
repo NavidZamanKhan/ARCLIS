@@ -1,8 +1,9 @@
 import { memo, useEffect, useId, useImperativeHandle, useRef } from 'react';
 import { ChevronRight, FileCode, FolderOpen, ListOrdered, Replace, Search, X } from 'lucide-react';
 
+import { CompactSelect } from '../components/controls.jsx';
 import { createSourceEditor } from './monaco.js';
-import { basename } from './projectFiles.js';
+import { basename, fileMode, languages } from './projectFiles.js';
 
 const actions = [
   ['Find', 'actions.find', Search],
@@ -68,7 +69,18 @@ export const SourceEditor = memo(function SourceEditor({
   return (
     <section className="workspace-editor" aria-label="Editor">
       <div className="workspace-bar editor-bar">
-        {!quick && <div className="editor-tabs" role="group" aria-label="Open files">
+        {quick ? (
+          <div className="quick-source-meta">
+            <FileCode size={13} aria-hidden="true" />
+            <span>{activeFile?.path}</span>
+            {activeFile?.path && (
+              <>
+                <span className="quick-source-sep" aria-hidden="true">·</span>
+                <span>{languages[fileMode(activeFile.path)]}</span>
+              </>
+            )}
+          </div>
+        ) : <div className="editor-tabs" role="group" aria-label="Open files">
           {tabs.map((id) => {
             const file = files.find((entry) => entry.id === id);
             return (
@@ -125,10 +137,11 @@ export const SourceEditor = memo(function SourceEditor({
             </span>
           )}
         </div>
-        <select ref={jumpFiles} aria-label="Jump to file" value="" onChange={(event) => openFile(Number(event.target.value))} disabled={!files.length}>
+        <CompactSelect className="editor-jump-select" ref={jumpFiles} aria-label="Jump to file" value=""
+          onChange={(event) => openFile(Number(event.target.value))} disabled={!files.length}>
           <option value="" disabled>Jump to file</option>
           {files.map((file) => <option key={file.id} value={file.id}>{file.path}</option>)}
-        </select>
+        </CompactSelect>
       </nav>}
       {quick && activeFile?.path === 'Main.java' && <p className="quick-source-hint">Use class Main without a package declaration.</p>}
       <div className="source-editor-frame">

@@ -105,3 +105,23 @@ it('shows distinct symbol and scope tables and navigates to actual scope ranges'
   await user.click(scopes.getByRole('button', { name: /function #2 Parent file #1/ }));
   expect(navigate).toHaveBeenCalledWith(range(2, 1, 5));
 });
+
+it('toggles Expand/Split, expands or collapses AST branches, and exposes Re-analyze when stale', async () => {
+  const user = userEvent.setup();
+  const onToggleExpand = vi.fn();
+  const onAnalyze = vi.fn();
+  render(lab(makeReport(4), { stale: true, expanded: false, onToggleExpand, onAnalyze }));
+  const panel = within(screen.getByRole('region', { name: 'C analysis' }));
+
+  await user.click(panel.getByRole('button', { name: 'Expand Compiler Lab', exact: true }));
+  expect(onToggleExpand).toHaveBeenCalledOnce();
+
+  await user.click(panel.getByRole('button', { name: 'Re-analyze', exact: true }));
+  expect(onAnalyze).toHaveBeenCalledOnce();
+
+  await user.click(panel.getByRole('button', { name: 'AST', exact: true }));
+  await user.click(panel.getByRole('button', { name: 'Expand all', exact: true }));
+  expect(panel.getByRole('button', { name: /Block/ })).toBeDefined();
+  await user.click(panel.getByRole('button', { name: 'Collapse all', exact: true }));
+  expect(panel.queryByRole('button', { name: /Block/ })).toBeNull();
+});

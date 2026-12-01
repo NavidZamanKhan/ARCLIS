@@ -1,6 +1,9 @@
-import { useId, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, ChevronLeft, FlaskConical, Search, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import {
+  ChevronDown, ChevronLeft, ChevronRight, FlaskConical, Maximize2, Minimize2, RotateCw, Search, X,
+} from 'lucide-react';
 
+import { Button, CompactSelect } from '../components/controls.jsx';
 import { astChildren, astLabel, quantity, readPhase, searchAst, views } from './analysisArtifacts.js';
 import '../styles/compiler-lab.css';
 
@@ -8,21 +11,23 @@ const pageSize = 32;
 const emptyRows = [];
 
 function PagedResults({ items, children }) {
-  const [pagination, setPagination] = useState({ items, page: 0 });
-  const page = pagination.items === items ? pagination.page : 0;
-  if (pagination.items !== items) setPagination({ items, page });
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    setPage(0);
+  }, [items]);
 
   const count = Math.ceil(items.length / pageSize);
-  const start = page * pageSize;
+  const safePage = Math.min(page, Math.max(0, count - 1));
+  const start = safePage * pageSize;
   return (
     <>
       {count > 1 && (
         <div className="analysis-pages" role="group" aria-label="Result pages">
-          <button type="button" disabled={page === 0} onClick={() => setPagination({ items, page: page - 1 })}>
+          <button type="button" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
             <ChevronLeft size={14} aria-hidden="true" /> Previous
           </button>
-          <span aria-live="polite">{page + 1} / {count}</span>
-          <button type="button" disabled={page + 1 === count} onClick={() => setPagination({ items, page: page + 1 })}>
+          <span aria-live="polite">{safePage + 1} / {count}</span>
+          <button type="button" disabled={safePage + 1 === count} onClick={() => setPage(safePage + 1)}>
             Next <ChevronRight size={14} aria-hidden="true" />
           </button>
         </div>
@@ -46,7 +51,7 @@ function Location({ range, navigate, children, labelledBy }) {
   );
 }
 
-function ResultTable({ title, items, columns, navigate, heading = true }) {
+function ResultTable({ title, items, columns, navigate, heading = true, viewName = '' }) {
   const id = useId();
   return (
     <div className="lab-table-section">
@@ -64,6 +69,7 @@ function ResultTable({ title, items, columns, navigate, heading = true }) {
                   const name = id + '-row-' + (start + index);
                   const detail = name + '-detail';
                   const source = name + '-source';
+                  const pill = viewName === 'Tokens' || viewName === 'IR';
                   return (
                     <tr key={start + index}>
                       <td>
@@ -71,7 +77,9 @@ function ResultTable({ title, items, columns, navigate, heading = true }) {
                           <code id={name}>{row.label}</code>
                         </Location>
                       </td>
-                      <td id={detail}>{row.detail}</td>
+                      <td id={detail}>
+                        {pill ? <span className="lab-pill" data-kind={row.category}>{row.detail}</span> : row.detail}
+                      </td>
                       <td id={source} className="analysis-line">{sourceLabel(row.range)}</td>
                     </tr>
                   );
@@ -97,8 +105,8 @@ function NodeLocation({ node, field, navigate, parent }) {
   );
 }
 
-function AstNode({ node, field, navigate, root }) {
-  const [expanded, setExpanded] = useState(Boolean(root));
+function AstNode({ node, field, navigate, root, defaultExpanded }) {
+  const [expanded, setExpanded] = useState(Boolean(root || defaultExpanded));
   const children = useMemo(() => astChildren(node), [node]);
   const Chevron = expanded ? ChevronDown : ChevronRight;
   return (
@@ -116,7 +124,9 @@ function AstNode({ node, field, navigate, root }) {
         <PagedResults items={children}>
           {(page, start) => (
             <ul className="analysis-list">
-              {page.map((child, index) => <AstNode key={start + index} {...child} navigate={navigate} />)}
+              {page.map((child, index) => (
+                <AstNode key={start + index} {...child} navigate={navigate} defaultExpanded={defaultExpanded} />
+              ))}
             </ul>
           )}
         </PagedResults>
@@ -157,9 +167,22 @@ function filterRows(rows, query, category) {
   ));
 }
 
+function phaseCount(report, name, python) {
+  switch (name) {
+    case 'Tokens': return report.tokens?.length ?? 0;
+    case 'Symbols': return report.syntax_valid ? (report.symbols?.length ?? 0) : 0;
+    case 'Diagnostics': return report.diagnostics?.length ?? 0;
+    case 'IR': return (!python && report.ir)
+      ? (report.ir.initializers?.length ?? 0) + (report.ir.instructions?.length ?? 0)
+      : 0;
+    default: return null;
+  }
+}
+
 function ResultView({ view, report, navigate, python }) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
+  const [treeState, setTreeState] = useState({ revision: 0, expandAll: false });
   const phase = useMemo(() => readPhase(report, view.name, python), [report, view, python]);
   const query = search.trim().toLowerCase();
   const selected = useMemo(() => ({
@@ -196,10 +219,20 @@ function ResultView({ view, report, navigate, python }) {
               onChange={(event) => setSearch(event.target.value)} />
           </label>
           {categories.length > 1 && (
-            <select aria-label={phase.filterLabel} value={category} onChange={(event) => setCategory(event.target.value)}>
+            <CompactSelect aria-label={phase.filterLabel} value={category} onChange={(event) => setCategory(event.target.value)}>
               <option value="">All {phase.filterLabel.split(' ').at(-1).toLowerCase()}s</option>
               {categories.map((option) => <option key={option}>{option}</option>)}
-            </select>
+            </CompactSelect>
+          )}
+          {renderTree && (
+            <div className="lab-tree-controls" role="group" aria-label="AST tree controls">
+              <button type="button" onClick={() => setTreeState((s) => ({ revision: s.revision + 1, expandAll: true }))}>
+                Expand all
+              </button>
+              <button type="button" onClick={() => setTreeState((s) => ({ revision: s.revision + 1, expandAll: false }))}>
+                Collapse all
+              </button>
+            </div>
           )}
           {filtering && <span className="lab-match-count" aria-live="polite">{quantity(count, 'result')}</span>}
         </div>
@@ -208,7 +241,11 @@ function ResultView({ view, report, navigate, python }) {
         {!renderTree && count === 0 && (
           <p className="analysis-note lab-empty">{hasRecords && filtering ? 'No results match your filters.' : phase.empty}</p>
         )}
-        {renderTree && <ul className="analysis-list lab-tree"><AstNode node={report.ast} navigate={navigate} root /></ul>}
+        {renderTree && (
+          <ul className="analysis-list lab-tree" key={treeState.revision}>
+            <AstNode node={report.ast} navigate={navigate} root defaultExpanded={treeState.expandAll} />
+          </ul>
+        )}
         {selected.nodes.length > 0 && (
           <PagedResults items={selected.nodes}>
             {(page, start) => (
@@ -221,12 +258,12 @@ function ResultView({ view, report, navigate, python }) {
           </PagedResults>
         )}
         {selected.initializers.length > 0 && (
-          <ResultTable title="Initializers" items={selected.initializers} columns={phase.columns} navigate={navigate} />
+          <ResultTable title="Initializers" items={selected.initializers} columns={phase.columns} navigate={navigate} viewName={view.name} />
         )}
         {selected.rows.length > 0 && (
           view.name === 'Diagnostics' ? <Diagnostics items={selected.rows} navigate={navigate} />
             : <ResultTable title={phase.groupLabel} items={selected.rows} columns={phase.columns}
-                navigate={navigate} heading={view.name !== 'Tokens'} />
+                navigate={navigate} heading={view.name !== 'Tokens'} viewName={view.name} />
         )}
         {selected.scopes.length > 0 && (
           <ResultTable title="Scopes" items={selected.scopes} columns={['Scope', 'Name and parent', 'Source']} navigate={navigate} />
@@ -241,33 +278,51 @@ function AnalysisResults({ report, navigate, python }) {
   return (
     <div className="lab-layout">
       <div className="analysis-views" role="group" aria-label="Analysis result view">
-        {views.map((entry) => (
-          <button type="button" key={entry.name} aria-pressed={view === entry}
-            onClick={() => setView(entry)}>
-            {entry.name}
-            {entry.name === 'Diagnostics' && report.diagnostics.length > 0 && (
-              <span className="lab-diagnostic-count" aria-hidden="true">{report.diagnostics.length}</span>
-            )}
-          </button>
-        ))}
+        {views.map((entry) => {
+          const badge = phaseCount(report, entry.name, python);
+          const isDiag = entry.name === 'Diagnostics';
+          return (
+            <button type="button" key={entry.name} aria-pressed={view === entry}
+              onClick={() => setView(entry)}>
+              <span>{entry.name}</span>
+              {badge != null && (badge > 0 || !isDiag) && (
+                <span className={isDiag ? 'lab-diagnostic-count' : 'lab-phase-count'} aria-hidden="true">{badge}</span>
+              )}
+            </button>
+          );
+        })}
       </div>
       <ResultView key={view.name} view={view} report={report} navigate={navigate} python={python} />
     </div>
   );
 }
 
-export function AnalysisInspector({ state, stale, navigate, onClose }) {
+export function AnalysisInspector({ state, stale, navigate, onClose, expanded = false, onToggleExpand, onAnalyze }) {
   const { snapshot, status, report, message } = state ?? {};
   const python = snapshot?.language === 'python';
   const complete = status === 'complete';
+  const ExpandIcon = expanded ? Minimize2 : Maximize2;
   return (
     <section className="analysis-inspector compiler-lab" aria-label={snapshot ? (python ? 'Python analysis' : 'C analysis') : undefined}>
       <header className="lab-header">
         <div className="lab-identity">
-          <FlaskConical size={20} aria-hidden="true" />
+          <FlaskConical size={19} aria-hidden="true" />
           <h2>Compiler Lab</h2>
         </div>
-        {onClose && <button type="button" className="lab-close" aria-label="Close Compiler Lab" onClick={onClose}><X size={18} aria-hidden="true" /></button>}
+        <div className="lab-header-actions">
+          {onToggleExpand && (
+            <button type="button" className="lab-close" aria-pressed={expanded}
+              aria-label={expanded ? 'Split Compiler Lab' : 'Expand Compiler Lab'}
+              title={expanded ? 'Split view' : 'Expand Compiler Lab'} onClick={onToggleExpand}>
+              <ExpandIcon size={16} aria-hidden="true" />
+            </button>
+          )}
+          {onClose && (
+            <button type="button" className="lab-close" aria-label="Close Compiler Lab" title="Close Compiler Lab" onClick={onClose}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         {snapshot && (
           <div className="lab-metadata">
             <p className="analysis-file" title={snapshot.path}>{snapshot.path}</p>
@@ -284,6 +339,9 @@ export function AnalysisInspector({ state, stale, navigate, onClose }) {
               {stale ? 'Results are stale. Analyze again to update them.'
                 : report.diagnostics.length ? quantity(report.diagnostics.length, 'diagnostic') : 'Analysis complete'}
             </p>
+          )}
+          {(stale || status === 'error') && onAnalyze && (
+            <Button variant="secondary" icon={RotateCw} className="lab-reanalyze" onClick={onAnalyze}>Re-analyze</Button>
           )}
           {complete && !python && (
             <details className="lab-scope-guide">

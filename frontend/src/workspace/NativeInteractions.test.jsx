@@ -61,3 +61,28 @@ it('[ISS-002][N03] ExampleDialog uses styled ui-button controls and restores foc
     delete proto.close;
   }
 });
+
+it('switches appearance via the Command Palette and renders Switch roles in Settings', async () => {
+  const user = userEvent.setup();
+  const proto = HTMLDialogElement.prototype;
+  Object.defineProperties(proto, {
+    showModal: { configurable: true, value() { this.open = true; } },
+    close: { configurable: true, value() { this.open = false; } },
+  });
+  try {
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Command palette' }));
+    const palette = screen.getByRole('dialog', { name: 'Command palette' });
+    await user.type(within(palette).getByRole('combobox', { name: 'Find a command or file' }), 'Silver Light');
+    await user.keyboard('{Enter}');
+    expect(document.documentElement.dataset.theme).toBe('silver');
+
+    await user.click(screen.getByRole('button', { name: 'View', exact: true }));
+    await user.click(screen.getByRole('menuitem', { name: 'Editor preferences', exact: true }));
+    const settings = screen.getByRole('dialog', { name: 'Editor preferences' });
+    expect(within(settings).getByRole('switch', { name: 'Line numbers' }).checked).toBe(true);
+  } finally {
+    delete proto.showModal;
+    delete proto.close;
+  }
+});

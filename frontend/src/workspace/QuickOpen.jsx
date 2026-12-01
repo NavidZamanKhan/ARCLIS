@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Command, FileCode, Search } from 'lucide-react';
 
-import { Button } from '../components/controls.jsx';
+import { Button, Kbd } from '../components/controls.jsx';
 
 export function QuickOpen({ files, commands = [], commandMode, close, openFile }) {
   const dialog = useRef(null);
@@ -67,16 +67,25 @@ export function QuickOpen({ files, commands = [], commandMode, close, openFile }
             return (
               <li key={item.id} id={`${results}-${item.id}`} role="option" aria-selected={index === selected}
                 onMouseDown={(event) => event.preventDefault()} onClick={() => dismiss(item)}>
-                <Icon size={15} aria-hidden="true" /><span title={item.path}>{item.title ?? item.path}</span>
+                <Icon size={15} aria-hidden="true" />
+                <span className="quick-open-label" title={item.path}>{item.title ?? item.path}</span>
+                {item.shortcut && <Kbd>{item.shortcut}</Kbd>}
               </li>
             );
           })}
         </ul>
         {!matches.length && <p role="status">{commandMode ? 'No matching commands or files.'
           : files.length ? 'No matching files.' : 'No source files in this workspace.'}</p>}
-        <div className="layout-dialog-actions">
-          <Button onClick={() => dismiss()}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={!active}>{active?.action ? 'Execute' : 'Open'}</Button>
+        <div className="layout-dialog-actions quick-open-footer">
+          <div className="quick-open-hints" aria-hidden="true">
+            <span><Kbd>↑↓</Kbd> Navigate</span>
+            <span><Kbd>↵</Kbd> Select</span>
+            <span><Kbd>Esc</Kbd> Close</span>
+          </div>
+          <div className="quick-open-buttons">
+            <Button onClick={() => dismiss()}>Cancel</Button>
+            <Button type="submit" variant="primary" disabled={!active}>{active?.action ? 'Execute' : 'Open'}</Button>
+          </div>
         </div>
       </form>
     </dialog>

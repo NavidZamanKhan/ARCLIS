@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { CompactSelect } from '../components/controls.jsx';
+
 const cases = [
   { name: 'Positive numbers', stdin: '7 5\n', expected: '12\n' },
   { name: 'Mixed signs', stdin: '-3 5\n', expected: '2\n' },
@@ -19,9 +21,9 @@ export function TestCases({ target, execution, runCase }) {
       <div className="test-case-controls">
         <label>
           Two-number sum case
-          <select value={selected} onChange={(event) => setSelected(Number(event.target.value))}>
+          <CompactSelect value={selected} onChange={(event) => setSelected(Number(event.target.value))}>
             {cases.map(({ name }, index) => <option key={name} value={index}>{name}</option>)}
-          </select>
+          </CompactSelect>
         </label>
         <button type="button" onClick={() => runCase(fixture)} disabled={!runCase || !target || execution.active}>Run case</button>
       </div>

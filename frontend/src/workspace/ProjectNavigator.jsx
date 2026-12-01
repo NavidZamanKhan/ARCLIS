@@ -27,7 +27,9 @@ function FileMenu({ menu, close, choose, multipleEntries }) {
       const anchor = menu.anchor.getBoundingClientRect();
       const bounds = element.getBoundingClientRect();
       element.style.left = Math.max(8, Math.min(anchor.left, window.innerWidth - bounds.width - 8)) + 'px';
-      const top = anchor.bottom + 4 + bounds.height + 8 <= window.innerHeight ? anchor.bottom + 4 : anchor.top - bounds.height - 4;
+      const opensBelow = anchor.bottom + 4 + bounds.height + 8 <= window.innerHeight;
+      const top = opensBelow ? anchor.bottom + 4 : anchor.top - bounds.height - 4;
+      element.dataset.side = opensBelow ? 'bottom' : 'top';
       element.style.top = Math.max(8, Math.min(top, window.innerHeight - bounds.height - 8)) + 'px';
     }
     position();
